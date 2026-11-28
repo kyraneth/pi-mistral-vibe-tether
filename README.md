@@ -9,13 +9,15 @@ Pi owns the system prompt, tools, conversation history, and compaction. The teth
 You need Node.js 22 or newer, Pi 1.5.0 or newer, a signed-in official Mistral Vibe CLI, and `vibe-acp` on your `PATH`.
 
 ```sh
-vibe login
+vibe --setup
 pi install npm:pi-mistral-vibe-tether
 ```
 
-Start Pi and choose a model from **mistral-vibe** in `/model`. The official CLI owns your login; the tether links to it rather than copying it or asking for an API key. If your login expires, run `vibe login` again.
+Start Pi and choose a model from **mistral-vibe** in `/model`. You can also run `/vibe-login` inside Pi to sign in through the browser. The official CLI owns your login; the tether links to it rather than copying it or asking for an API key. If your login expires, run `vibe --setup` again, or run `/vibe-login` inside Pi. When your account has several workspaces, choose the workspace with your Vibe subscription.
 
 ## Login and isolation
+
+`/vibe-login` runs in the source `VIBE_HOME` in an empty private working directory through the official `vibe-acp` delegated browser sign-in. It never reads or copies the key, reports your account, plan, workspace, and budget when reported, and warns if the signed-in plan has no Vibe budget. When delegated sign-in is not available it asks you to run `vibe --setup`. If you have multiple workspaces, choose the workspace with your Vibe subscription. Strict mode does not affect `/vibe-login`.
 
 Each session runs in a private temporary Vibe home and an empty working directory, and never writes into `~/.vibe`. Your existing `~/.vibe/.env` is linked into that per-session home by symlink, and the tether checks only file metadata — inode, size, and modified time. It never reads, copies, or prints credential bytes, and it stops loudly if the link is missing or has been replaced.
 
@@ -38,7 +40,7 @@ Per-turn token usage — input, cached reads, and output — is computed from Vi
 | `PI_MISTRAL_VIBE_TETHER_CLI` | Path to the `vibe-acp` executable (default: searched on `PATH`). |
 | `PI_MISTRAL_VIBE_TETHER_DATA_DIR` | Private cache directory (default: `~/.pi/agent/mistral-vibe-tether`). |
 | `PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR` | Private runtime base directory for per-session state and handoff sockets (default: system temporary directory / `TMPDIR`, falling back to `XDG_RUNTIME_DIR` if a socket path would not fit). |
-| `PI_MISTRAL_VIBE_TETHER_SOURCE_VIBE_HOME` | Existing Mistral Vibe home directory to link the login from (default: `~/.vibe`). |
+| `PI_MISTRAL_VIBE_TETHER_SOURCE_VIBE_HOME` | Existing Mistral Vibe home directory to link the login from (default: `VIBE_HOME` if set, otherwise `~/.vibe`). |
 | `PI_MISTRAL_VIBE_TETHER_STRICT=1` | Strict mode — turn every disclosed Vibe transport limitation (and opt-in native search) into an immediate refusal. |
 | `PI_MISTRAL_VIBE_TETHER_NATIVE_SEARCH=1` | Opt in to Vibe's native web search and page fetch (off by default). |
 
@@ -66,6 +68,6 @@ Image and text separation and unsupported `temperature` and `maxTokens` stay qui
 
 Run `/vibe-status` for the `vibe-acp` binary and version, the configured model and effort, the offered models, login link status, the live Vibe account plan and budget usage and reset readout (when reported), the last retirement or error, and the standing route facts.
 
-Set `PI_MISTRAL_VIBE_TETHER_STRICT=1` to refuse immediately on any disclosed limitation, both the standing facts and the per-event notices, instead of proceeding.
+Set `PI_MISTRAL_VIBE_TETHER_STRICT=1` to refuse immediately on any disclosed limitation, both the standing facts and the per-event notices, instead of proceeding. Strict mode does not affect `/vibe-login`.
 
 [Issues](https://github.com/kyraneth/pi-mistral-vibe-tether/issues) · [Source and attribution](SOURCE.md) · [MIT License](LICENSE). Not affiliated with Mistral AI.

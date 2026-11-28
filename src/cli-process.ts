@@ -25,7 +25,7 @@ import {
   type CumulativeUsageSnapshot,
   type SessionUsageWatermark,
 } from "./event-bridge.js";
-import { sessionDir } from "./data-dir.js";
+import { normalizeVibeHomePath, sessionDir } from "./data-dir.js";
 import {
   MCP_SERVER_NAME,
   sessionMcpServer,
@@ -783,6 +783,7 @@ export class CliProcess {
 
   /** Read account and identity on this live connection. */
   async readAccountStatus(options?: { signal?: AbortSignal }): Promise<VibeAccountInfo> {
+    // Session-scoped account reads: the official server keys these to the ACP session.
     const opAbort = new AbortController();
     this.statusControllers.add(opAbort);
     const forwardAbort = () => opAbort.abort();
@@ -790,8 +791,8 @@ export class CliProcess {
       if (options.signal.aborted) opAbort.abort();
       else options.signal.addEventListener("abort", forwardAbort, { once: true });
     }
-    const accountReq = this.client.request("_account/read", {}, { signal: opAbort.signal });
-    const identityReq = this.client.request("_identity/read", {}, { signal: opAbort.signal });
+    const accountReq = this.client.request("_account/read", { sessionId: this.acpSessionId }, { signal: opAbort.signal });
+    const identityReq = this.client.request("_identity/read", { sessionId: this.acpSessionId }, { signal: opAbort.signal });
     accountReq.catch(() => {});
     identityReq.catch(() => {});
     try {
@@ -923,19 +924,35 @@ function pickBoolean(...values: unknown[]): boolean | undefined {
 }
 
 /** Merge the account and identity replies into one readout. */
-function parseAccountInfo(account: any, identity: any): VibeAccountInfo {
+export function parseAccountInfo(account: any, identity: any): VibeAccountInfo {
   const plan = account?.plan ?? identity?.plan ?? {};
+  const planOffer = account?.plan_offer ?? account?.planOffer ?? identity?.plan_offer ?? identity?.planOffer ?? {};
+  const apiKey = account?.api_key ?? account?.apiKey ?? identity?.api_key ?? identity?.apiKey ?? {};
   const budget = account?.budget ?? identity?.budget ?? {};
+  const workspaceObj = identity?.workspace ?? account?.workspace;
+  const organizationObj = identity?.organization ?? account?.organization;
+  const firstName = pickString(identity?.first_name, identity?.firstName);
+  const lastName = pickString(identity?.last_name, identity?.lastName);
+  const derivedName =
+    firstName || lastName ? `${firstName ?? ""} ${lastName ?? ""}`.trim() : undefined;
   return {
-    planName: pickString(plan?.name, account?.planName, identity?.planName),
-    planTitle: pickString(plan?.title, account?.planTitle, identity?.planTitle),
+    planName: pickString(plan?.name, plan?.title, account?.planName, account?.plan_name, identity?.planName),
+    planTitle: pickString(plan?.title, account?.planTitle, account?.plan_title, identity?.planTitle),
+    planKind: pickString(plan?.kind, account?.planKind, account?.plan_kind, identity?.planKind),
+    planOfferKind: pickString(
+      planOffer?.kind,
+      account?.planOfferKind,
+      account?.plan_offer_kind,
+      identity?.planOfferKind,
+    ),
+    status: pickString(account?.status, identity?.status),
     usagePercentage: pickNumber(
       budget?.usagePercentage,
       budget?.usage_percentage,
       account?.usagePercentage,
       account?.usage_percentage,
     ),
-    resetAt: pickString(budget?.resetAt, budget?.reset_at, account?.resetAt),
+    resetAt: pickString(budget?.resetAt, budget?.reset_at, account?.resetAt, account?.reset_at),
     paygEnabled: pickBoolean(
       budget?.paygEnabled,
       budget?.payg_enabled,
@@ -945,18 +962,79 @@ function parseAccountInfo(account: any, identity: any): VibeAccountInfo {
     keyScope: pickString(
       account?.keyScope,
       account?.key_scope,
+      apiKey?.scope,
+      apiKey?.keyScope,
+      apiKey?.key_scope,
       identity?.keyScope,
       identity?.key_scope,
     ),
     accessScope: pickString(
       account?.accessScope,
       account?.access_scope,
+      apiKey?.access_scope,
+      apiKey?.accessScope,
       identity?.accessScope,
       identity?.access_scope,
     ),
-    workspace: pickString(identity?.workspace, account?.workspace),
-    organization: pickString(identity?.organization, account?.organization),
+    workspace: pickString(
+      typeof workspaceObj === "string" ? workspaceObj : undefined,
+      workspaceObj?.name,
+      identity?.workspaceName,
+      account?.workspaceName,
+    ),
+    organization: pickString(
+      typeof organizationObj === "string" ? organizationObj : undefined,
+      organizationObj?.name,
+      identity?.organizationName,
+      account?.organizationName,
+    ),
+    accountName: pickString(derivedName, account?.accountName, account?.account_name, identity?.accountName, identity?.account_name, identity?.name),
+    email: pickString(identity?.email, account?.email),
   };
+}
+
+/**
+ * Read account and identity on an open ACP client: open a session (when
+ * supported) and read both, returning the merged metadata. Records nothing
+ * and touches no login state; callers own those decisions.
+ */
+export async function readAccountOnAcpClient(
+  client: AcpClient,
+  options: { cwd: string; signal?: AbortSignal },
+): Promise<VibeAccountInfo> {
+  let probeSessionId: string | undefined;
+  try {
+    const opened = await client.request(
+      "session/new",
+      { cwd: options.cwd, mcpServers: [] },
+      { signal: options.signal },
+    );
+    if (typeof opened?.sessionId === "string" && opened.sessionId.length > 0) {
+      probeSessionId = opened.sessionId;
+    }
+  } catch (error) {
+    if (!(error instanceof AcpRpcError && error.code === -32601)) throw error;
+  }
+  const readParams = probeSessionId ? { sessionId: probeSessionId } : {};
+  const opAbort = new AbortController();
+  const forwardAbort = () => opAbort.abort();
+  if (options.signal) {
+    if (options.signal.aborted) opAbort.abort();
+    else options.signal.addEventListener("abort", forwardAbort, { once: true });
+  }
+  let account: any;
+  let identity: any;
+  try {
+    const accountReq = client.request("_account/read", readParams, { signal: opAbort.signal });
+    const identityReq = client.request("_identity/read", readParams, { signal: opAbort.signal });
+    accountReq.catch(() => {});
+    identityReq.catch(() => {});
+    [account, identity] = await Promise.all([accountReq, identityReq]);
+  } finally {
+    opAbort.abort();
+    if (options.signal) options.signal.removeEventListener("abort", forwardAbort);
+  }
+  return parseAccountInfo(account, identity);
 }
 
 /**
@@ -964,7 +1042,7 @@ function parseAccountInfo(account: any, identity: any): VibeAccountInfo {
  * short-lived probe that links the host login by reference (metadata only)
  * and never reads credential bytes. Records the readout and returns it.
  */
-export async function queryVibeAccountStatus(options?: { signal?: AbortSignal }): Promise<VibeAccountInfo> {
+export async function queryVibeAccountStatus(options?: { signal?: AbortSignal; sourceVibeHome?: string }): Promise<VibeAccountInfo> {
   const open = [...live, ...parked.values()].find((cli) => cli.alive);
   if (open) return open.readAccountStatus({ signal: options?.signal });
 
@@ -976,43 +1054,30 @@ export async function queryVibeAccountStatus(options?: { signal?: AbortSignal })
   try {
     options?.signal?.throwIfAborted();
     await stageProbeVibeHome(probeHome);
-    verifyLogin = await linkHostLogin(probeHome);
+    verifyLogin = options?.sourceVibeHome
+      ? await linkHostLogin(probeHome, join(normalizeVibeHomePath(options.sourceVibeHome), ".env"))
+      : await linkHostLogin(probeHome);
     proc = spawnAcpProbe(probeHome, { signal: options?.signal });
     client = new AcpClient(proc, {
       onUpdate() {},
       onPermissionRequest: () => ({ outcome: "denied" as const }),
       onDiagnostic() {},
-    });
+    }, { disableDump: true });
     await client.request("initialize", {
       protocolVersion: 1,
       clientCapabilities: CLIENT_CAPABILITIES,
       clientInfo: CLIENT_INFO,
     }, { signal: options?.signal });
-    const opAbort = new AbortController();
-    const forwardProbeAbort = () => opAbort.abort();
-    if (options?.signal) {
-      if (options.signal.aborted) opAbort.abort();
-      else options.signal.addEventListener("abort", forwardProbeAbort, { once: true });
-    }
-    let account: any;
-    let identity: any;
-    try {
-      const accountReq = client.request("_account/read", {}, { signal: opAbort.signal });
-      const identityReq = client.request("_identity/read", {}, { signal: opAbort.signal });
-      accountReq.catch(() => {});
-      identityReq.catch(() => {});
-      [account, identity] = await Promise.all([accountReq, identityReq]);
-    } finally {
-      opAbort.abort();
-      if (options?.signal) options.signal.removeEventListener("abort", forwardProbeAbort);
-    }
+    const info = await readAccountOnAcpClient(client, {
+      cwd: join(probeHome, "workspace"),
+      signal: options?.signal,
+    });
     try {
       if (verifyLogin) await verifyLogin();
     } catch (error) {
       loginFaulted = true;
       throw error;
     }
-    const info = parseAccountInfo(account, identity);
     recordStatus({ account: info, loginLinked: true });
     return info;
   } catch (error) {

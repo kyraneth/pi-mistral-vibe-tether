@@ -18,12 +18,14 @@ for (const key of Object.keys(process.env)) {
 }
 delete process.env.MISTRAL_API_KEY;
 delete process.env.MISTRAL_VIBE_API_KEY;
+delete process.env.VIBE_HOME;
 
 // Pin the scratch root once so per-test directories never nest (deeply
 // nested paths would also break UNIX socket staging).
 const ROOT = tmpdir();
 
 beforeEach(() => {
+  delete process.env.VIBE_HOME;
   process.env.TMPDIR = mkdtempSync(join(ROOT, "t-"));
   process.env.PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR = mkdtempSync(
     join(ROOT, "t-runtime-"),

@@ -1,6 +1,6 @@
 {
   "name": "pi-mistral-vibe-tether",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Use Mistral Vibe in Pi through the official vibe-acp server",
   "main": "index.ts",
   "keywords": [

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+- Sign in with `/vibe-login` through Mistral Vibe's official `vibe-acp` delegated browser flow in Pi, showing a copyable sign-in link and cancelling cleanly on Ctrl+C, Esc, or abort, never reading or copying credential bytes, and asking you to run `vibe --setup` when delegated browser auth is unavailable. Strict mode does not affect `/vibe-login`.
+- Support Vibe 3.1.5 session-scoped account and identity readouts (when reported) after login and in `/vibe-status`, warning plainly when the signed-in plan or workspace has no Vibe budget.
+- Fix README install instructions to use `vibe --setup` instead of `vibe login`, document `/vibe-login` there, and note selecting the workspace with your Vibe subscription when an account has several.
+
 ## 0.1.0
 
 - Drive Mistral's official `vibe-acp` from Pi on an existing Mistral Vibe subscription login, linked by reference in an isolated per-session Vibe home. No API key required.

@@ -12,7 +12,8 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { streamViaAcp } from "./src/provider.js";
 import { setVibeCatalog, vibeModels } from "./src/catalog.js";
 import { adoptCatalogModels, cachedOrFallbackCatalog, probeStartup } from "./src/model-discovery.js";
-import { cliStatusLine, recordStatus } from "./src/cli-status.js";
+import { cliStatusLine, formatLoginAccountSummary, recordStatus } from "./src/cli-status.js";
+import { LOGIN_WIDGET_KEY, runVibeLogin } from "./src/vibe-login.js";
 import { addStartupNotice, takeStartupNotices } from "./src/startup-notices.js";
 import { killAllProcesses, validateCliPresence } from "./src/process-manager.js";
 import { stopHandoffBroker } from "./src/handoff-broker.js";
@@ -61,6 +62,7 @@ export default function (pi: ExtensionAPI) {
   let recordDisclosure: ((entry: any) => void) | undefined;
   let activePiSessionId: string | undefined;
   let activeStatusAbort: AbortController | undefined;
+  let activeLoginAbort: AbortController | undefined;
   let activeNativeSurface: NativeSearchSurface | undefined;
   const nativeAnnouncedSessions = new Set<string>();
 
@@ -80,6 +82,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", (_event, ctx) => {
     activeStatusAbort?.abort();
+    activeLoginAbort?.abort();
     notify = (message) => notifyPi(ctx, message);
     const sessionId = ctx.sessionManager.getSessionId();
     activePiSessionId = sessionId;
@@ -226,12 +229,107 @@ export default function (pi: ExtensionAPI) {
     },
   });
 
+  pi.registerCommand("vibe-login", {
+    description: "Sign in to Mistral Vibe in the browser through the official vibe-acp delegated flow",
+    handler: async (_args, ctx) => {
+      activeLoginAbort?.abort();
+      const controller = new AbortController();
+      activeLoginAbort = controller;
+      const incomingSignal = (ctx as any)?.signal as AbortSignal | undefined;
+      const forwardAbort = () => controller.abort();
+      if (incomingSignal) {
+        if (incomingSignal.aborted) controller.abort();
+        else incomingSignal.addEventListener("abort", forwardAbort, { once: true });
+      }
+      const report = (message: string, level: "info" | "warning" | "error") => {
+        if (typeof ctx.ui?.notify === "function") ctx.ui.notify(message, level);
+        if (!ctx.hasUI) {
+          console[level === "error" ? "error" : level === "warning" ? "warn" : "log"](message);
+        }
+      };
+      let disposeTerminalInput: (() => void) | undefined;
+      let sigintHandler: (() => void) | undefined;
+      try {
+        if (ctx.hasUI && typeof ctx.ui?.onTerminalInput === "function") {
+          disposeTerminalInput = ctx.ui.onTerminalInput((data: string) => {
+            if (data === "\x03" || data === "\x1b[99;5u" || data === "\x1b") {
+              controller.abort();
+              return { consume: true };
+            }
+            return undefined;
+          });
+        } else if (!ctx.hasUI) {
+          sigintHandler = () => controller.abort();
+          process.once("SIGINT", sigintHandler);
+        }
+        const result = await runVibeLogin({
+          signal: controller.signal,
+          onSignInUrl: ({ signInUrl }) => {
+            const hint = [
+              "Open this sign-in URL in your browser:",
+              signInUrl,
+              "Choose the workspace with your Vibe subscription if you have several.",
+              "Press Ctrl+C or Esc to cancel.",
+            ].join("\n");
+            report(hint, "info");
+            if (ctx.hasUI && typeof ctx.ui?.setWidget === "function") {
+              ctx.ui.setWidget(LOGIN_WIDGET_KEY, ["Mistral Vibe sign-in (Ctrl+C or Esc to cancel):", signInUrl]);
+            }
+          },
+        });
+        if (result.status === "completed") {
+          const summary = formatLoginAccountSummary(result.account);
+          report(`pi-mistral-vibe-tether: ${summary}`, "info");
+          if (result.accountError) {
+            report(`pi-mistral-vibe-tether: ${result.accountError}`, "warning");
+          }
+          if (result.budgetWarning) {
+            report(`pi-mistral-vibe-tether: ${result.budgetWarning}`, "warning");
+          }
+        } else if (result.status === "fallback") {
+          report(`pi-mistral-vibe-tether: ${result.reason} Run vibe --setup to sign in.`, "warning");
+        } else if (result.status === "cancelled") {
+          if (result.persisted) {
+            report("pi-mistral-vibe-tether: Sign-in credential was already saved; only the optional account readout was cancelled. Previous sessions were retired.", "warning");
+          } else {
+            report("pi-mistral-vibe-tether: Mistral Vibe sign-in was cancelled.", "warning");
+          }
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        report(`pi-mistral-vibe-tether: vibe login failed: ${message}`, "error");
+      } finally {
+        if (typeof disposeTerminalInput === "function") {
+          try {
+            disposeTerminalInput();
+          } catch {
+            /* already removed */
+          }
+        }
+        if (sigintHandler) {
+          process.removeListener("SIGINT", sigintHandler);
+        }
+        if (ctx.hasUI && typeof ctx.ui?.setWidget === "function") {
+          try {
+            ctx.ui.setWidget(LOGIN_WIDGET_KEY, undefined);
+          } catch {
+            /* widget already gone */
+          }
+        }
+        controller.abort();
+        if (incomingSignal) incomingSignal.removeEventListener("abort", forwardAbort);
+        if (activeLoginAbort === controller) activeLoginAbort = undefined;
+      }
+    },
+  });
+
   const retire = async (event: { type: string }) => {
     activeStatusAbort?.abort();
     await retireAllCliProcesses(event.type);
   };
   pi.on("session_start", async (event: { type: string }) => {
     activeStatusAbort?.abort();
+    activeLoginAbort?.abort();
     await retire(event);
   });
   pi.on("model_select", async (event: any, ctx: any) => {
@@ -245,6 +343,7 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_tree", retire);
   pi.on("session_shutdown", async (event: { type: string }) => {
     activeStatusAbort?.abort();
+    activeLoginAbort?.abort();
     await retire(event);
     await killAllProcesses();
     await stopHandoffBroker();

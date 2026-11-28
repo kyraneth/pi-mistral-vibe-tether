@@ -29,6 +29,22 @@ export class AcpRpcError extends Error {
   }
 }
 
+export interface AcpClientOptions {
+  /** Suppress all debug frame recording for this connection. */
+  disableDump?: boolean;
+}
+
+/** Sensitive ACP methods whose frames must never be persisted to debug dumps. */
+export function isSensitiveAcpMethod(method: unknown): boolean {
+  if (typeof method !== "string") return false;
+  const m = method.toLowerCase();
+  if (m === "authenticate" || m.startsWith("authenticate/")) return true;
+  if (m.startsWith("_authenticate/")) return true;
+  if (m.startsWith("_account/") || m.startsWith("account/")) return true;
+  if (m.startsWith("_identity/") || m.startsWith("identity/")) return true;
+  return false;
+}
+
 export interface AcpHandlers {
   /** A `session/update` notification, already unwrapped. */
   onUpdate(update: any, params: any): void;
@@ -54,6 +70,7 @@ export const CLIENT_CAPABILITIES = {
 
 export class AcpClient {
   private nextId = 1;
+  private readonly suppressedDumpIds = new Set<number>();
   private readonly pending = new Map<
     number,
     { resolve: (value: any) => void; reject: (error: Error) => void; method: string }
@@ -64,6 +81,7 @@ export class AcpClient {
   constructor(
     readonly proc: ChildProcess,
     private readonly handlers: AcpHandlers,
+    private readonly options: AcpClientOptions = {},
   ) {
     this.rl = createInterface({ input: proc.stdout! });
     this.rl.on("line", (line) => this.onLine(line));
@@ -79,12 +97,13 @@ export class AcpClient {
     proc.once("error", (error) => this.dispose(`vibe-acp failed: ${error.message}`));
   }
 
-  request(method: string, params: unknown, options?: { signal?: AbortSignal }): Promise<any> {
+  request(method: string, params: unknown, options?: { signal?: AbortSignal; cancelOnAbort?: boolean }): Promise<any> {
     if (this.disposed) return Promise.reject(new Error("ACP connection closed"));
     if (options?.signal?.aborted) {
       return Promise.reject(new Error(`ACP request ${method} aborted`));
     }
     const id = this.nextId++;
+    if (isSensitiveAcpMethod(method)) this.suppressedDumpIds.add(id);
     const signal = options?.signal;
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -105,6 +124,13 @@ export class AcpClient {
         reject(error);
       };
       onAbort = () => {
+        if (options?.cancelOnAbort && !this.disposed) {
+          try {
+            this.notify("$/cancel_request", { requestId: id });
+          } catch {
+            /* the process is already gone; exit handling owns the message */
+          }
+        }
         this.pending.delete(id);
         settleReject(new Error(`ACP request ${method} aborted`));
       };
@@ -137,9 +163,33 @@ export class AcpClient {
     }
   }
 
+  private shouldSuppressDump(dir: "out" | "in", message: unknown): boolean {
+    if (this.options.disableDump === true) return true;
+    if (message !== null && typeof message === "object") {
+      const msg = message as Record<string, any>;
+      if (isSensitiveAcpMethod(msg.method)) {
+        if (dir === "in" && msg.id !== undefined && msg.id !== null) {
+          this.suppressedDumpIds.add(Number(msg.id));
+        }
+        return true;
+      }
+      if (dir === "out" && msg.method === "$/cancel_request" && this.suppressedDumpIds.has(Number(msg.params?.requestId))) {
+        return true;
+      }
+      if (dir === "out" && msg.id !== undefined && msg.id !== null && this.suppressedDumpIds.has(Number(msg.id))) {
+        return true;
+      }
+      if (dir === "in" && msg.method === undefined && msg.id !== undefined && msg.id !== null && this.suppressedDumpIds.has(Number(msg.id))) {
+        this.suppressedDumpIds.delete(Number(msg.id));
+        return true;
+      }
+    }
+    return false;
+  }
+
   private write(message: unknown, onWriteError?: (error: Error) => void): void {
     if (this.disposed) return;
-    this.record("out", message);
+    if (!this.shouldSuppressDump("out", message)) this.record("out", message);
     const stdin = this.proc.stdin;
     if (!stdin || stdin.destroyed || !stdin.writable) {
       const reason = !stdin ? "stdin is unavailable" : stdin.destroyed ? "stdin is destroyed" : "stdin is not writable";
@@ -164,10 +214,18 @@ export class AcpClient {
   }
 
   private onLine(line: string): void {
-    try {
-      this.record("in", JSON.parse(line));
-    } catch {
-      this.record("in", { raw: line });
+    if (!this.options.disableDump) {
+      let parsed: unknown;
+      let parsedOk = false;
+      try {
+        parsed = JSON.parse(line);
+        parsedOk = true;
+      } catch {
+        /* unparsed line */
+      }
+      if (!(parsedOk && this.shouldSuppressDump("in", parsed))) {
+        this.record("in", parsedOk ? parsed : { raw: line });
+      }
     }
     const frame = parseFrame(line);
     if ("fault" in frame) {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   RUNTIME_FILE_MODE,
   cleanupRuntimeDir,
@@ -14,11 +14,13 @@ import {
 import {
   DATA_DIR_ENV,
   SOURCE_VIBE_HOME_ENV,
+  VENDOR_VIBE_HOME_ENV,
   catalogCachePath,
   existingSessionDir,
   hostCatalogCachePath,
   hostLoginPath,
   hostVibeHomePath,
+  normalizeVibeHomePath,
   sessionDir,
   sessionVibeHome,
   sessionWorkspaceDir,
@@ -153,6 +155,38 @@ describe("tether data directory", () => {
     expect(hostVibeHomePath()).toBe(join(homedir(), ".vibe"));
   });
 
+  it("prefers the tether override over the vendor VIBE_HOME", () => {
+    const vendor = freshDir("t-vendor-");
+    process.env[VENDOR_VIBE_HOME_ENV] = vendor;
+    expect(hostVibeHomePath()).toBe(resolve(process.env[SOURCE_VIBE_HOME_ENV]!));
+  });
+
+  it("prefers the vendor VIBE_HOME over the default home", () => {
+    const vendor = freshDir("t-vendor-");
+    delete process.env[SOURCE_VIBE_HOME_ENV];
+    process.env[VENDOR_VIBE_HOME_ENV] = vendor;
+    expect(hostVibeHomePath()).toBe(vendor);
+  });
+
+  it("expands tilde homes", () => {
+    expect(normalizeVibeHomePath("~")).toBe(homedir());
+    expect(normalizeVibeHomePath("~/foo/bar")).toBe(join(homedir(), "foo/bar"));
+  });
+
+  it("resolves a relative vendor home against the caller cwd", () => {
+    const caller = freshDir("t-caller-");
+    const originalCwd = process.cwd();
+    process.chdir(caller);
+    try {
+      delete process.env[SOURCE_VIBE_HOME_ENV];
+      process.env[VENDOR_VIBE_HOME_ENV] = "relative-vibe-home";
+      expect(hostVibeHomePath()).toBe(join(caller, "relative-vibe-home"));
+      expect(normalizeVibeHomePath("relative-vibe-home")).toBe(join(caller, "relative-vibe-home"));
+    } finally {
+      process.chdir(originalCwd);
+    }
+  });
+
   it("points at the official login file and catalog cache it never reads", () => {
     expect(hostLoginPath()).toBe(join(hostVibeHomePath(), ".env"));
     expect(hostCatalogCachePath()).toBe(join(hostVibeHomePath(), "model_catalog_cache.json"));
@@ -161,6 +195,191 @@ describe("tether data directory", () => {
   it("keeps the discovered catalog cache inside the private home", () => {
     expect(catalogCachePath()).toBe(join(tetherDataDir(), "catalog-cache.json"));
     expect(catalogCachePath().startsWith(tetherDataDir())).toBe(true);
+  });
+});
+
+describe("symlink-aware home normalization", () => {
+  it("resolves a direct symlinked home to its real target", () => {
+    const root = freshDir("t-home-direct-");
+    const target = join(root, "real-home");
+    mkdirSync(target);
+    const link = join(root, "link-home");
+    symlinkSync(target, link);
+    expect(normalizeVibeHomePath(link)).toBe(realpathSync(target));
+  });
+
+  it("resolves symlink plus parent traversal to the sibling of the real target", () => {
+    const root = freshDir("t-home-parent-");
+    const relativeBase = join(root, "link-base");
+    const targetBase = join(root, "symlink-target");
+    mkdirSync(join(targetBase, "child"), { recursive: true });
+    mkdirSync(join(targetBase, "chosen"));
+    mkdirSync(join(relativeBase, "chosen"), { recursive: true });
+    symlinkSync(join(targetBase, "child"), join(relativeBase, "link"));
+    expect(normalizeVibeHomePath(`${relativeBase}/link/../chosen`)).toBe(realpathSync(join(targetBase, "chosen")));
+  });
+
+  it("resolves symlink plus parent traversal for a missing target", () => {
+    const root = freshDir("t-home-missing-");
+    const relativeBase = join(root, "link-base");
+    const targetBase = join(root, "symlink-target");
+    mkdirSync(join(targetBase, "child"), { recursive: true });
+    mkdirSync(relativeBase, { recursive: true });
+    symlinkSync(join(targetBase, "child"), join(relativeBase, "link"));
+    expect(normalizeVibeHomePath(`${relativeBase}/link/../chosen-missing`)).toBe(join(realpathSync(targetBase), "chosen-missing"));
+  });
+
+  it("resolves symlink plus parent traversal with a relative symlink target", () => {
+    const root = freshDir("t-home-relative-target-");
+    const relativeBase = join(root, "link-base");
+    const targetBase = join(root, "symlink-target");
+    mkdirSync(join(targetBase, "child"), { recursive: true });
+    mkdirSync(join(targetBase, "chosen"));
+    mkdirSync(join(relativeBase, "chosen"), { recursive: true });
+    symlinkSync(join("..", "symlink-target", "child"), join(relativeBase, "link"));
+    expect(normalizeVibeHomePath(`${relativeBase}/link/../chosen`)).toBe(realpathSync(join(targetBase, "chosen")));
+  });
+
+  it("resolves a direct symlinked vendor home through the host path", () => {
+    const savedSource = process.env[SOURCE_VIBE_HOME_ENV];
+    const savedVendor = process.env[VENDOR_VIBE_HOME_ENV];
+    try {
+      const root = freshDir("t-vendor-direct-");
+      const target = join(root, "real-home");
+      mkdirSync(target);
+      const link = join(root, "link-home");
+      symlinkSync(target, link);
+      delete process.env[SOURCE_VIBE_HOME_ENV];
+      process.env[VENDOR_VIBE_HOME_ENV] = link;
+      expect(hostVibeHomePath()).toBe(realpathSync(target));
+    } finally {
+      if (savedSource === undefined) delete process.env[SOURCE_VIBE_HOME_ENV];
+      else process.env[SOURCE_VIBE_HOME_ENV] = savedSource;
+      if (savedVendor === undefined) delete process.env[VENDOR_VIBE_HOME_ENV];
+      else process.env[VENDOR_VIBE_HOME_ENV] = savedVendor;
+    }
+  });
+
+  it("resolves a symlinked vendor home with parent traversal through the host path", () => {
+    const savedSource = process.env[SOURCE_VIBE_HOME_ENV];
+    const savedVendor = process.env[VENDOR_VIBE_HOME_ENV];
+    try {
+      const root = freshDir("t-vendor-parent-");
+      const relativeBase = join(root, "link-base");
+      const targetBase = join(root, "symlink-target");
+      mkdirSync(join(targetBase, "child"), { recursive: true });
+      mkdirSync(join(targetBase, "chosen"));
+      mkdirSync(join(relativeBase, "chosen"), { recursive: true });
+      symlinkSync(join(targetBase, "child"), join(relativeBase, "link"));
+      delete process.env[SOURCE_VIBE_HOME_ENV];
+      process.env[VENDOR_VIBE_HOME_ENV] = `${relativeBase}/link/../chosen`;
+      expect(hostVibeHomePath()).toBe(realpathSync(join(targetBase, "chosen")));
+    } finally {
+      if (savedSource === undefined) delete process.env[SOURCE_VIBE_HOME_ENV];
+      else process.env[SOURCE_VIBE_HOME_ENV] = savedSource;
+      if (savedVendor === undefined) delete process.env[VENDOR_VIBE_HOME_ENV];
+      else process.env[VENDOR_VIBE_HOME_ENV] = savedVendor;
+    }
+  });
+
+  it("resolves a direct symlinked source override ahead of the vendor home", () => {
+    const savedSource = process.env[SOURCE_VIBE_HOME_ENV];
+    const savedVendor = process.env[VENDOR_VIBE_HOME_ENV];
+    try {
+      const root = freshDir("t-override-direct-");
+      const target = join(root, "real-source");
+      mkdirSync(target);
+      const link = join(root, "link-source");
+      symlinkSync(target, link);
+      const vendor = freshDir("t-override-vendor-");
+      process.env[VENDOR_VIBE_HOME_ENV] = vendor;
+      process.env[SOURCE_VIBE_HOME_ENV] = link;
+      expect(hostVibeHomePath()).toBe(realpathSync(target));
+    } finally {
+      if (savedSource === undefined) delete process.env[SOURCE_VIBE_HOME_ENV];
+      else process.env[SOURCE_VIBE_HOME_ENV] = savedSource;
+      if (savedVendor === undefined) delete process.env[VENDOR_VIBE_HOME_ENV];
+      else process.env[VENDOR_VIBE_HOME_ENV] = savedVendor;
+    }
+  });
+
+  it("resolves a symlinked source override with parent traversal over the vendor home", () => {
+    const savedSource = process.env[SOURCE_VIBE_HOME_ENV];
+    const savedVendor = process.env[VENDOR_VIBE_HOME_ENV];
+    try {
+      const root = freshDir("t-override-parent-");
+      const relativeBase = join(root, "link-base");
+      const targetBase = join(root, "symlink-target");
+      mkdirSync(join(targetBase, "child"), { recursive: true });
+      mkdirSync(join(targetBase, "chosen"));
+      mkdirSync(join(relativeBase, "chosen"), { recursive: true });
+      symlinkSync(join(targetBase, "child"), join(relativeBase, "link"));
+      const vendor = freshDir("t-override-vendor2-");
+      process.env[VENDOR_VIBE_HOME_ENV] = vendor;
+      process.env[SOURCE_VIBE_HOME_ENV] = `${relativeBase}/link/../chosen`;
+      expect(hostVibeHomePath()).toBe(realpathSync(join(targetBase, "chosen")));
+    } finally {
+      if (savedSource === undefined) delete process.env[SOURCE_VIBE_HOME_ENV];
+      else process.env[SOURCE_VIBE_HOME_ENV] = savedSource;
+      if (savedVendor === undefined) delete process.env[VENDOR_VIBE_HOME_ENV];
+      else process.env[VENDOR_VIBE_HOME_ENV] = savedVendor;
+    }
+  });
+
+  it("resolves a relative path with symlink plus parent traversal against the working directory", () => {
+    const originalCwd = process.cwd();
+    const caller = freshDir("t-relative-cwd-");
+    const relativeBase = join(caller, "link-base");
+    const targetBase = join(caller, "symlink-target");
+    mkdirSync(join(targetBase, "child"), { recursive: true });
+    mkdirSync(join(targetBase, "chosen"));
+    mkdirSync(join(relativeBase, "chosen"), { recursive: true });
+    symlinkSync(join(targetBase, "child"), join(relativeBase, "link"));
+    const savedSource = process.env[SOURCE_VIBE_HOME_ENV];
+    const savedVendor = process.env[VENDOR_VIBE_HOME_ENV];
+    process.chdir(caller);
+    try {
+      expect(normalizeVibeHomePath("link-base/link/../chosen")).toBe(realpathSync(join(targetBase, "chosen")));
+      try {
+        delete process.env[SOURCE_VIBE_HOME_ENV];
+        process.env[VENDOR_VIBE_HOME_ENV] = "link-base/link/../chosen";
+        expect(hostVibeHomePath()).toBe(realpathSync(join(targetBase, "chosen")));
+      } finally {
+        if (savedSource === undefined) delete process.env[SOURCE_VIBE_HOME_ENV];
+        else process.env[SOURCE_VIBE_HOME_ENV] = savedSource;
+        if (savedVendor === undefined) delete process.env[VENDOR_VIBE_HOME_ENV];
+        else process.env[VENDOR_VIBE_HOME_ENV] = savedVendor;
+      }
+    } finally {
+      process.chdir(originalCwd);
+    }
+  });
+
+  it("resolves tilde expansion through a symlink before parent traversal", () => {
+    const savedHome = process.env.HOME;
+    const root = freshDir("t-home-tilde-");
+    try {
+      process.env.HOME = root;
+      const relativeBase = join(root, "link-base");
+      const targetBase = join(root, "symlink-target");
+      mkdirSync(join(targetBase, "child"), { recursive: true });
+      mkdirSync(join(targetBase, "chosen"));
+      mkdirSync(join(relativeBase, "chosen"), { recursive: true });
+      symlinkSync(join(targetBase, "child"), join(relativeBase, "link"));
+      expect(normalizeVibeHomePath("~/link-base/link/../chosen")).toBe(realpathSync(join(targetBase, "chosen")));
+    } finally {
+      if (savedHome === undefined) delete process.env.HOME;
+      else process.env.HOME = savedHome;
+    }
+  });
+
+  it("fails closed on a symlink loop", () => {
+    const root = freshDir("t-home-loop-");
+    const a = join(root, "a");
+    const b = join(root, "b");
+    symlinkSync(b, a);
+    symlinkSync(a, b);
+    expect(() => normalizeVibeHomePath(a)).toThrow(/symlink loop/i);
   });
 });
 

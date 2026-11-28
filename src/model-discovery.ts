@@ -138,9 +138,10 @@ export function writeCachedCatalog(
 }
 
 /** Read the official host catalog cache (model ids and limits only, no credentials). */
-export function readHostVibeCatalog(path = hostCatalogCachePath()): VibeModelSpec[] | undefined {
+export function readHostVibeCatalog(path?: string): VibeModelSpec[] | undefined {
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf-8")) as unknown;
+    const resolved = path ?? hostCatalogCachePath();
+    const parsed = JSON.parse(readFileSync(resolved, "utf-8")) as unknown;
     const specs = parseVibeCatalogCache(parsed);
     return specs.length > 0 ? specs : undefined;
   } catch {

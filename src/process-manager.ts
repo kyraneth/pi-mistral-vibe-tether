@@ -72,7 +72,7 @@ export function validateCliPresence(): string {
 export function cliEnvironment(
   vibeHome: string,
   env: NodeJS.ProcessEnv = process.env,
-  options?: { nativeSearch?: boolean },
+  options?: { nativeSearch?: boolean; disableMcp?: boolean; disableTools?: boolean; disableSessionLogging?: boolean },
 ): NodeJS.ProcessEnv {
   const next: NodeJS.ProcessEnv = { ...env };
   for (const key of Object.keys(next)) {
@@ -98,6 +98,16 @@ export function cliEnvironment(
   } else {
     next.VIBE_ENABLE_CONNECTORS = "false";
   }
+  if (options?.disableMcp === true) {
+    next.VIBE_ENABLE_MCP = "false";
+  }
+  if (options?.disableTools === true) {
+    next.VIBE_DISABLED_TOOLS = '["*"]';
+  }
+  if (options?.disableSessionLogging === true) {
+    next.VIBE_SESSION_LOGGING__ENABLED = "false";
+    next.VIBE_SESSION_LOGGING__GENERATE_TITLES = "false";
+  }
   next.VIBE_ENABLE_UPDATE_CHECKS = "false";
   next.VIBE_ENABLE_AUTO_UPDATE = "false";
   next.VIBE_ENABLE_TELEMETRY = "false";
@@ -110,13 +120,16 @@ export interface SpawnInput {
   vibeHome: string;
   signal?: AbortSignal;
   nativeSearch?: boolean;
+  disableMcp?: boolean;
+  disableTools?: boolean;
+  disableSessionLogging?: boolean;
 }
 
 /** A live ACP session process over stdio. */
 export function spawnVibeAcp(input: SpawnInput): ChildProcess {
   const proc = spawn(resolveCli(), [], {
     cwd: input.cwd,
-    env: cliEnvironment(input.vibeHome, process.env, { nativeSearch: input.nativeSearch }),
+    env: cliEnvironment(input.vibeHome, process.env, { nativeSearch: input.nativeSearch, disableMcp: input.disableMcp, disableTools: input.disableTools, disableSessionLogging: input.disableSessionLogging }),
     stdio: ["pipe", "pipe", "pipe"],
     signal: input.signal,
   });
