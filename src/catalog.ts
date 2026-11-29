@@ -16,6 +16,107 @@ export type VibeEffort = (typeof VIBE_EFFORTS)[number];
 /** Pi stays this many tokens ahead of the server's auto-compaction threshold. */
 export const PI_COMPACTION_HEADROOM_TOKENS = 16_000;
 
+/** The provider id registered with Pi (also owned by `./event-bridge.js`). */
+export const PROVIDER_ID = "mistral-vibe" as const;
+
+/** Pi thinking levels, in the order Pi advertises them. */
+const PI_THINKING_LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+type PiThinkingLevel = (typeof PI_THINKING_LEVELS)[number];
+
+/** Pi flags that consume the following argv token as their value. */
+const VALUE_TAKING_FLAGS: ReadonlySet<string> = new Set([
+  "-e",
+  "-n",
+  "-t",
+  "-xt",
+  "--api-key",
+  "--append-system-prompt",
+  "--base-directory",
+  "--credentials",
+  "--ctx-size",
+  "--cwd",
+  "--exclude-tools",
+  "--export",
+  "--extension",
+  "--extensions",
+  "--input",
+  "--mode",
+  "--model",
+  "--models",
+  "--name",
+  "--output",
+  "--prefix",
+  "--prompt-template",
+  "--provider",
+  "--session",
+  "--session-dir",
+  "--session-id",
+  "--skill",
+  "--system-prompt",
+  "--theme",
+  "--thinking",
+  "--tools",
+  "--tui-mode",
+  "--use-theme",
+]);
+
+function isPiThinkingLevel(value: string): value is PiThinkingLevel {
+  return (PI_THINKING_LEVELS as readonly string[]).includes(value);
+}
+
+/** The thinking level embedded in a model selector of the form `<id>:<level>`, if valid. */
+function thinkingFromModelSelector(selector: string): string | undefined {
+  const colon = selector.lastIndexOf(":");
+  if (colon < 0) return undefined;
+  const suffix = selector.slice(colon + 1).trim().toLowerCase();
+  return isPiThinkingLevel(suffix) ? suffix : undefined;
+}
+
+/**
+ * The thinking level Pi was started with, if any: an explicit `--thinking`
+ * wins over a `--model <id>:<level>` suffix. Scanning stops at `--`, and
+ * value-taking flags are skipped with their value so a value that happens
+ * to spell a level is never mistaken for a thinking request.
+ */
+export function parseCliRequestedThinking(argv: readonly string[]): string | undefined {
+  let requested: string | undefined;
+  let fromModel: string | undefined;
+  for (let i = 0; i < argv.length; i++) {
+    const token = argv[i]!;
+    if (token === "--") break;
+    if (!token.startsWith("--")) {
+      // Short value-taking flags (`-e`, `-n`, `-t`, `-xt`) consume the next
+      // token so a value that spells a level or `--thinking` is not parsed.
+      const shortEquals = token.indexOf("=");
+      const shortFlag = shortEquals >= 0 ? token.slice(0, shortEquals) : token;
+      if (shortEquals < 0 && VALUE_TAKING_FLAGS.has(shortFlag)) i++;
+      continue;
+    }
+    const equals = token.indexOf("=");
+    const flag = equals >= 0 ? token.slice(0, equals) : token;
+    const inline = equals >= 0 ? token.slice(equals + 1) : undefined;
+    if (flag === "--thinking") {
+      const value = inline ?? argv[i + 1];
+      if (value === undefined) break;
+      if (inline === undefined) i++;
+      const level = value.trim().toLowerCase();
+      if (isPiThinkingLevel(level)) requested = level;
+      continue;
+    }
+    if (flag === "--model") {
+      const value = inline ?? argv[i + 1];
+      if (value === undefined) break;
+      if (inline === undefined) i++;
+      const level = thinkingFromModelSelector(value);
+      if (level !== undefined) fromModel = level;
+      continue;
+    }
+    // Any other value-taking flag consumes its value; `--flag=value` needs none.
+    if (inline === undefined && VALUE_TAKING_FLAGS.has(flag)) i++;
+  }
+  return requested ?? fromModel;
+}
+
 function clamp(value: number, minimum: number, maximum: number): number {
   return Math.min(Math.max(value, minimum), maximum);
 }
@@ -53,6 +154,12 @@ export interface VibeModelSpec {
   maxTokens: number;
   supportsImages: boolean;
   effortLevels: readonly VibeEffort[];
+  /**
+   * Whether `effortLevels` were observed for this model. Cataloged,
+   * fallback and observed specs are known; a model carried only by a
+   * session offer that did not name it active is unverified (`false`).
+   */
+  effortLevelsKnown?: boolean;
   cost: { input: number; output: number; cacheRead: number; cacheWrite: number };
   costKnown: boolean;
 }
@@ -106,6 +213,7 @@ function specFromRaw(
   maxTokens: number,
   supportsImages: boolean,
   effortLevels: readonly VibeEffort[],
+  effortLevelsKnown: boolean = true,
 ): VibeModelSpec {
   const vibeAutoCompactThreshold = computeVibeCompactionThreshold(rawContextWindow, explicitThreshold);
   return {
@@ -117,38 +225,11 @@ function specFromRaw(
     maxTokens,
     supportsImages,
     effortLevels,
+    effortLevelsKnown,
     cost: MISTRAL_LIST_COSTS[id] ?? ZERO_COST,
     costKnown: Object.hasOwn(MISTRAL_LIST_COSTS, id),
   };
 }
-
-/** Built-in offline models, used before any discovery. */
-export const FALLBACK_MODELS: readonly VibeModelSpec[] = [
-  {
-    id: "mistral-large-4-0",
-    name: "Mistral Large 4.0",
-    rawContextWindow: 1_048_576,
-    vibeAutoCompactThreshold: 400_000,
-    contextWindow: 384_000,
-    maxTokens: 262_144,
-    supportsImages: true,
-    effortLevels: ["low", "medium", "high"],
-    cost: MISTRAL_LIST_COSTS["mistral-large-4-0"] ?? ZERO_COST,
-    costKnown: true,
-  },
-  {
-    id: "mistral-medium-latest",
-    name: "Mistral Medium Latest",
-    rawContextWindow: 262_144,
-    vibeAutoCompactThreshold: 202_144,
-    contextWindow: 186_144,
-    maxTokens: 262_144,
-    supportsImages: true,
-    effortLevels: ["off", "high"],
-    cost: MISTRAL_LIST_COSTS["mistral-medium-latest"] ?? ZERO_COST,
-    costKnown: true,
-  },
-];
 
 function normalizeEffortLevels(raw: unknown): VibeEffort[] {
   const values: unknown[] = Array.isArray(raw) ? [...raw] : raw === undefined || raw === null ? [] : [raw];
@@ -165,65 +246,115 @@ function normalizeEffortLevels(raw: unknown): VibeEffort[] {
   return ordered;
 }
 
-function numeric(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+function nonEmptyString(value: unknown): string | undefined {
+  return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-function parseOneCatalogEntry(entry: unknown): VibeModelSpec | undefined {
-  const raw = (entry ?? {}) as Record<string, any>;
-  if (typeof raw.id !== "string" || raw.id.length === 0) return undefined;
-  if (raw.requires !== null && raw.requires !== undefined) return undefined;
-  const id = raw.id;
-  const name = typeof raw.label === "string" && raw.label.length > 0 ? raw.label : typeof raw.name === "string" && raw.name.length > 0 ? raw.name : id;
-  const rawContextWindow = numeric(raw.max_context_length) ?? numeric(raw.raw_context_window) ?? numeric(raw.contextWindow) ?? numeric(raw.maxContextLength) ?? 262_144;
-  const parameters = (raw.parameters ?? {}) as Record<string, any>;
-  const reasoning = parameters.reasoning ?? raw.reasoning;
-  const explicit = numeric(parameters.auto_compact_threshold) ?? numeric(raw.auto_compact_threshold) ?? numeric(parameters.autoCompactThreshold) ?? numeric(raw.autoCompactThreshold) ?? null;
-  const explicitThreshold = explicit !== undefined && explicit !== null ? explicit : null;
-  const vision = raw.capabilities?.vision ?? raw.supportsImages ?? raw.vision ?? false;
-  const supportsImages = vision === true;
-  const maxTokens = numeric(raw.max_tokens) ?? numeric(raw.maxTokens) ?? numeric(parameters.max_output_tokens) ?? 262_144;
-  return specFromRaw(id, name, rawContextWindow, explicitThreshold, maxTokens, supportsImages, normalizeEffortLevels(reasoning));
+function positiveInt(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? Math.trunc(value) : undefined;
+}
+
+function positiveFinite(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined;
 }
 
 /**
- * Parse the official `model_catalog_cache.json` shape: a hash-keyed map of
- * `{ stored_at_timestamp, payload: { models: [...] } }` entries.
+ * Specs from a Vibe 3.1.5 `config/read` answer (`ConfigReadResponse.config`).
+ * Locked models (`requires` non-null) cannot be run on ACP and are skipped;
+ * duplicate ids keep the first occurrence. `complete` is true only when at
+ * least one entry is a catalog or admin model, i.e. the account catalog was
+ * actually fetched rather than the server's local fallback list.
  */
-export function parseVibeCatalogCache(raw: unknown): VibeModelSpec[] {
-  if (!raw || typeof raw !== "object") return [];
-  const collected: unknown[] = [];
-  const root = raw as Record<string, any>;
-  if (Array.isArray(root.models)) {
-    collected.push(...root.models);
-  } else if (root.payload && Array.isArray(root.payload.models)) {
-    collected.push(...root.payload.models);
-  } else {
-    for (const value of Object.values(root)) {
-      const entry = (value ?? {}) as Record<string, any>;
-      if (entry && typeof entry === "object" && Array.isArray(entry.payload?.models)) {
-        collected.push(...entry.payload.models);
-      } else if (entry && typeof entry === "object" && Array.isArray(entry.models)) {
-        collected.push(...entry.models);
-      }
-    }
+export function modelsFromAppServerConfig(config: unknown): { models: VibeModelSpec[]; complete: boolean } {
+  const rawModels = (config as Record<string, any> | null | undefined)?.models;
+  const entries: unknown[] = Array.isArray(rawModels) ? (rawModels as unknown[]) : [];
+  const seen = new Set<string>();
+  const filtered: Array<{ spec: VibeModelSpec; source?: string }> = [];
+  for (const entry of entries) {
+    const raw = (entry ?? {}) as Record<string, any>;
+    if (raw.requires != null) continue;
+    const id = nonEmptyString(raw.alias) ?? nonEmptyString(raw.name);
+    if (id === undefined || seen.has(id)) continue;
+    seen.add(id);
+    const name = nonEmptyString(raw.displayName) ?? nonEmptyString(raw.display_name) ?? id;
+    const rawContextWindow = positiveInt(raw.maxContextLength ?? raw.max_context_length) ?? 262_144;
+    const explicitThreshold = positiveInt(raw.autoCompactThreshold ?? raw.auto_compact_threshold) ?? null;
+    const maxTokens = Math.min(262_144, rawContextWindow);
+    const supportsImages = raw.supportsImages === true || raw.supports_images === true;
+    const rawLevels = raw.thinkingLevels ?? raw.thinking_levels;
+    const effortLevelsKnown = Array.isArray(rawLevels);
+    const effortLevels = effortLevelsKnown ? normalizeEffortLevels(rawLevels) : [];
+    const source = typeof raw.source === "string" ? raw.source : undefined;
+    const spec = specFromRaw(id, name, rawContextWindow, explicitThreshold, maxTokens, supportsImages, effortLevels, effortLevelsKnown);
+    filtered.push({ spec, source });
   }
-  const byId = new Map<string, VibeModelSpec>();
-  for (const entry of collected) {
-    const spec = parseOneCatalogEntry(entry);
-    if (spec && !byId.has(spec.id)) byId.set(spec.id, spec);
-  }
-  return [...byId.values()];
+  const complete = filtered.length > 0 && filtered.some((e) => e.source === "catalog" || e.source === "admin");
+  return { models: filtered.map((e) => e.spec), complete };
 }
 
-function thinkingLevelsFromConfigOptions(configOptions: unknown): VibeEffort[] {
+/**
+ * Reconstruct specs from persisted Pi `Model` objects (a `models-store.json`
+ * entry or a refresh context's stored models). Only own-provider chat
+ * models survive the roundtrip, so fixed-thinking and unverified models
+ * stay distinguished across persistence.
+ */
+export function specsFromPiModels(models: readonly unknown[], providerId: string = PROVIDER_ID): VibeModelSpec[] {
+  const specs: VibeModelSpec[] = [];
+  for (const entry of models) {
+    const m = (entry ?? {}) as Record<string, any>;
+    if (m.provider !== providerId) continue;
+    if (typeof m.id !== "string" || m.id.length === 0) continue;
+    if (m.type !== undefined && m.type !== "chat") continue;
+    const id = m.id as string;
+    const name = nonEmptyString(m.name) ?? id;
+    const map = (m.thinkingLevelMap ?? {}) as Record<string, unknown>;
+    const effortLevels = VIBE_EFFORTS.filter((effort) => typeof map[effort] === "string" && (map[effort] as string).length > 0);
+    const effortLevelsKnown = typeof m.effortLevelsKnown === "boolean" ? (m.effortLevelsKnown as boolean) : effortLevels.length > 0;
+    const supportsImages = Array.isArray(m.input) && (m.input as unknown[]).includes("image");
+    const contextWindow = positiveFinite(m.contextWindow) ?? 262_144;
+    const maxTokens = positiveFinite(m.maxTokens) ?? contextWindow;
+    const rawContextWindow = positiveFinite(m.rawContextWindow) ?? contextWindow + PI_COMPACTION_HEADROOM_TOKENS;
+    const vibeAutoCompactThreshold = positiveFinite(m.vibeAutoCompactThreshold) ?? contextWindow + PI_COMPACTION_HEADROOM_TOKENS;
+    const listed = MISTRAL_LIST_COSTS[id];
+    const rawCost = (m.cost ?? {}) as Record<string, unknown>;
+    const cost = listed ?? {
+      input: positiveFinite(rawCost.input) ?? 0,
+      output: positiveFinite(rawCost.output) ?? 0,
+      cacheRead: positiveFinite(rawCost.cacheRead) ?? 0,
+      cacheWrite: positiveFinite(rawCost.cacheWrite) ?? 0,
+    };
+    const costKnown = listed !== undefined ? true : typeof m.costKnown === "boolean" ? (m.costKnown as boolean) : false;
+    specs.push({
+      id,
+      name,
+      rawContextWindow,
+      vibeAutoCompactThreshold,
+      contextWindow,
+      maxTokens,
+      supportsImages,
+      effortLevels,
+      effortLevelsKnown,
+      cost,
+      costKnown,
+    });
+  }
+  return specs;
+}
+
+export function thinkingLevelsFromConfigOptions(configOptions: unknown): VibeEffort[] {
   if (!Array.isArray(configOptions)) return [];
   const thinking = (configOptions as any[]).find((option) => option?.id === "thinking");
   if (!thinking || !Array.isArray(thinking.options)) return [];
   return normalizeEffortLevels(thinking.options.map((option: any) => option?.value));
 }
 
-function modelOptionsFromConfigOptions(configOptions: unknown): { id: string; name?: string }[] {
+export function activeModelIdFromConfigOptions(configOptions: unknown): string | undefined {
+  if (!Array.isArray(configOptions)) return undefined;
+  const model = (configOptions as any[]).find((option) => option?.id === "model");
+  return typeof model?.currentValue === "string" && model.currentValue.length > 0 ? model.currentValue : undefined;
+}
+
+export function modelOptionsFromConfigOptions(configOptions: unknown): { id: string; name?: string }[] {
   if (!Array.isArray(configOptions)) return [];
   const model = (configOptions as any[]).find((option) => option?.id === "model");
   if (!model || !Array.isArray(model.options)) return [];
@@ -238,17 +369,32 @@ function modelOptionsFromConfigOptions(configOptions: unknown): { id: string; na
 /**
  * Build specs from one `session/new` `configOptions` answer. Known specs keep
  * their windows, vision and cost; an unknown id gets the default window.
+ * The thinking offer belongs to the active model only: a non-active
+ * unknown model is unverified and never inherits the active model's levels.
  */
 export function modelsFromConfigOptions(configOptions: unknown, knownSpecs?: readonly VibeModelSpec[]): VibeModelSpec[] {
   const models = modelOptionsFromConfigOptions(configOptions);
   if (models.length === 0) return [];
   const thinkingLevels = thinkingLevelsFromConfigOptions(configOptions);
+  const activeId = activeModelIdFromConfigOptions(configOptions) ?? (models.length === 1 ? models[0]!.id : undefined);
   const knownById = new Map<string, VibeModelSpec>();
   for (const spec of knownSpecs ?? []) knownById.set(spec.id, spec);
-  for (const spec of FALLBACK_MODELS) {
-    if (!knownById.has(spec.id)) knownById.set(spec.id, spec);
-  }
   return models.map((model) => {
+    const isActive = model.id === activeId;
+    if (isActive) {
+      const known = knownById.get(model.id);
+      const effortLevelsKnown = thinkingLevels.length > 0;
+      if (known) {
+        return {
+          ...known,
+          id: model.id,
+          name: model.name ?? known.name,
+          effortLevels: thinkingLevels,
+          effortLevelsKnown,
+        };
+      }
+      return specFromRaw(model.id, model.name ?? model.id, 262_144, null, 262_144, false, thinkingLevels, effortLevelsKnown);
+    }
     const known = knownById.get(model.id);
     if (known) {
       return {
@@ -257,15 +403,15 @@ export function modelsFromConfigOptions(configOptions: unknown, knownSpecs?: rea
         name: model.name ?? known.name,
       };
     }
-    return specFromRaw(model.id, model.name ?? model.id, 262_144, null, 262_144, false, thinkingLevels);
+    return specFromRaw(model.id, model.name ?? model.id, 262_144, null, 262_144, false, [], false);
   });
 }
 
-/** The catalog Pi has registered in this process. Starts as the fallback. */
-let catalog: readonly VibeModelSpec[] = FALLBACK_MODELS;
+/** The catalog Pi has registered in this process. Starts empty: no built-ins. */
+let catalog: readonly VibeModelSpec[] = [];
 
 export function setVibeCatalog(models: readonly VibeModelSpec[]): void {
-  catalog = models.length > 0 ? models : FALLBACK_MODELS;
+  catalog = [...models];
 }
 
 export function vibeCatalog(): readonly VibeModelSpec[] {
@@ -320,16 +466,26 @@ export function thinkingLevelMap(spec: VibeModelSpec): Record<string, string | n
  * API-equivalent spend, not subscription charges. Unlisted models stay at zero.
  */
 export function vibeModels(options: { images?: boolean } = {}, specs: readonly VibeModelSpec[] = catalog): any[] {
-  return specs.map((spec) => ({
-    id: spec.id,
-    name: spec.name,
-    reasoning: spec.effortLevels.length > 0,
-    input: options.images === true && spec.supportsImages ? ["text", "image"] : ["text"],
-    cost: spec.costKnown ? spec.cost : ZERO_COST,
-    costKnown: spec.costKnown,
-    costBasis: modelCostStatus(spec),
-    contextWindow: spec.contextWindow,
-    maxTokens: spec.maxTokens,
-    thinkingLevelMap: thinkingLevelMap(spec),
-  }));
+  return specs.map((spec) => {
+    const unverified = spec.effortLevelsKnown === false;
+    const fixed = spec.effortLevelsKnown === true && spec.effortLevels.length === 0;
+    return {
+      id: spec.id,
+      name: spec.name,
+      provider: PROVIDER_ID,
+      api: PROVIDER_ID,
+      baseUrl: "pi-mistral-vibe-tether",
+      reasoning: unverified ? false : spec.effortLevels.length > 0,
+      input: options.images === true && spec.supportsImages ? ["text", "image"] : ["text"],
+      cost: spec.costKnown ? spec.cost : ZERO_COST,
+      costKnown: spec.costKnown,
+      costBasis: modelCostStatus(spec),
+      contextWindow: spec.contextWindow,
+      maxTokens: spec.maxTokens,
+      thinkingLevelMap: unverified
+        ? { off: null, minimal: null, low: null, medium: null, high: null, xhigh: null, max: null }
+        : thinkingLevelMap(spec),
+      ...(unverified || fixed ? { effortLevelsKnown: unverified ? false : true } : {}),
+    };
+  });
 }

@@ -37,14 +37,57 @@ import {
 import { resetLoginFaultForTests } from "../src/login.js";
 import { resetStatusForTests } from "../src/cli-status.js";
 import {
-  FALLBACK_MODELS,
   setVibeCatalog,
+  type VibeModelSpec,
 } from "../src/catalog.js";
+
+const LARGE_SPEC: VibeModelSpec = {
+  id: "mistral-large-4-0",
+  name: "Mistral Large 4.0",
+  rawContextWindow: 1_048_576,
+  vibeAutoCompactThreshold: 400_000,
+  contextWindow: 384_000,
+  maxTokens: 262_144,
+  supportsImages: true,
+  effortLevels: ["low", "medium", "high"],
+  effortLevelsKnown: true,
+  cost: { input: 0.7, output: 2.1, cacheRead: 0.07, cacheWrite: 0.07 },
+  costKnown: true,
+};
+
+const FIXTURES: VibeModelSpec[] = [LARGE_SPEC];
 import { stopHandoffBroker } from "../src/handoff-broker.js";
 import { takeStartupNotices } from "../src/startup-notices.js";
 import { sessionVibeHome } from "../src/data-dir.js";
 import { cliEnvironment, forceKillProcess, spawnAcpProbe } from "../src/process-manager.js";
 import extensionDefault from "../index.js";
+import { serializeVibeScope } from "../src/model-discovery.js";
+
+function seedDefaultScope(): void {
+  const agentDir = process.env.PI_CODING_AGENT_DIR!;
+  const etag = serializeVibeScope({
+    endpoint: "https://api.mistral.ai/v1",
+    accountId: "acct-default",
+    workspaceId: "ws-default",
+    organizationId: "org-default",
+  });
+  const models = [
+    {
+      id: "mistral-large-4-0",
+      name: "Mistral Large 4.0",
+      api: "mistral-vibe",
+      provider: "mistral-vibe",
+      baseUrl: "pi-mistral-vibe-tether",
+      reasoning: true,
+      thinkingLevelMap: { off: null, minimal: null, low: "low", medium: "medium", high: "high", xhigh: null, max: null },
+      input: ["text", "image"],
+      contextWindow: 384000,
+      maxTokens: 262144,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    },
+  ];
+  writeFileSync(join(agentDir, "models-store.json"), JSON.stringify({ "mistral-vibe": { models, checkedAt: Date.now(), etag } }));
+}
 
 const NATIVE_ENV = "PI_MISTRAL_VIBE_TETHER_NATIVE_SEARCH";
 const NOTICE_ENTRY_TYPE = "pi-mistral-vibe-tether:native-search-notice";
@@ -144,7 +187,7 @@ afterEach(async () => {
   resetDisclosuresForTests();
   resetStatusForTests();
   resetLoginFaultForTests();
-  setVibeCatalog(FALLBACK_MODELS);
+  setVibeCatalog(FIXTURES);
   takeStartupNotices();
   for (const dir of tempDirs.splice(0)) {
     try {
@@ -482,7 +525,7 @@ rl.on("line", (line) => {
     send({ jsonrpc: "2.0", id: id, result: { plan: { name: "Vibe EDU", title: "Vibe Education" }, budget: { usagePercentage: 42, resetAt: "2026-12-01T00:00:00Z", paygEnabled: false }, keyScope: "vibe:read", accessScope: "full" } });
   } else if (msg.method === "_identity/read") {
     if (scenario === "silent-account") return;
-    send({ jsonrpc: "2.0", id: id, result: { workspace: "workspace-1", organization: "org-1", keyScope: "vibe:read", accessScope: "full" } });
+    send({ jsonrpc: "2.0", id: id, result: { id: "acct-default", workspace: { id: "ws-default", name: "workspace-1" }, organization: { id: "org-default", name: "org-1" }, keyScope: "vibe:read", accessScope: "full" } });
   } else {
     send({ jsonrpc: "2.0", id: id, error: { code: -32601, message: "unsupported method " + msg.method } });
   }
@@ -1597,7 +1640,11 @@ function fakePi() {
       if (!handlers.has(event)) handlers.set(event, []);
       handlers.get(event)!.push(handler);
     },
-    registerProvider: (id: string, config: any) => providers.push({ id, config }),
+    registerProvider: (...args: any[]) => {
+      const a = args[0];
+      if (typeof a === "object") providers.push({ id: a.id, provider: a, config: a });
+      else providers.push({ id: a, config: args[1] });
+    },
     registerCommand: (name: string, def: any) => commands.push({ name, def }),
     registerEntryRenderer: (entryType: string, renderer: any) =>
       renderers.push({ entryType, renderer }),
@@ -1643,6 +1690,7 @@ async function runExtensionTurn(
 
 describe("extension wiring for native search", () => {
   it("registers no native renderers and emits no notice when the flag is off", async () => {
+    seedDefaultScope();
     delete process.env[NATIVE_ENV];
     delete process.env[STRICT_ENV];
     writeHostLogin();
@@ -1668,6 +1716,7 @@ describe("extension wiring for native search", () => {
   }, 30_000);
 
   it("registers both renderers and appends the notice once per session", async () => {
+    seedDefaultScope();
     process.env[NATIVE_ENV] = "1";
     delete process.env[STRICT_ENV];
     writeHostLogin();
@@ -1696,6 +1745,7 @@ describe("extension wiring for native search", () => {
   }, 30_000);
 
   it("does not duplicate the notice when a fresh extension resumes the session", async () => {
+    seedDefaultScope();
     process.env[NATIVE_ENV] = "1";
     delete process.env[STRICT_ENV];
     writeHostLogin();
@@ -1996,6 +2046,7 @@ describe("e2e fake vibe-acp receives VIBE_ENABLE_CONNECTORS", () => {
 
 describe("session-staleness guard", () => {
   it("late event for session A cannot emit into session B", async () => {
+    seedDefaultScope();
     process.env[NATIVE_ENV] = "1";
     delete process.env[STRICT_ENV];
     writeHostLogin();

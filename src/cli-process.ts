@@ -40,8 +40,13 @@ import {
   type HandoffInvocation,
   type HandoffResult,
 } from "./handoff-broker.js";
-import { linkHostLogin } from "./login.js";
-import { rememberOfferedModels } from "./model-discovery.js";
+import { linkHostLogin, type LoginVerification } from "./login.js";
+import { modelOptionsFromConfigOptions } from "./catalog.js";
+import {
+  scopeFromIdentityPayload,
+  scopesEqual,
+  type VibeCatalogScope,
+} from "./model-discovery.js";
 import {
   captureStderr,
   forceKillProcess,
@@ -134,6 +139,29 @@ export interface OpenInput {
   signal?: AbortSignal;
   nativeSearch?: boolean;
   onNativeSearch?: (entry: NativeSearchEntry) => void;
+  attestedScope?: VibeCatalogScope;
+  verifyIdentityScope?: VibeCatalogScope;
+  onIdentityVerified?: (scope: VibeCatalogScope) => void;
+}
+
+export class VibeScopeVerificationError extends Error {
+  readonly kind: "mismatch" | "unverified";
+  readonly attestedScope?: VibeCatalogScope;
+  readonly detail?: string;
+  constructor(
+    kind: "mismatch" | "unverified",
+    options?: { attestedScope?: VibeCatalogScope; detail?: string },
+  ) {
+    super(
+      kind === "mismatch"
+        ? "Mistral Vibe account or endpoint changed since the model list was saved. Run /vibe-login or /vibe-status refresh before sending a prompt."
+        : `Could not verify the signed-in Mistral Vibe account before running${options?.detail ? ": " + options.detail : ""}. Run /vibe-login or /vibe-status refresh.`,
+    );
+    this.name = "VibeScopeVerificationError";
+    this.kind = kind;
+    this.attestedScope = options?.attestedScope ? { ...options.attestedScope } : undefined;
+    this.detail = options?.detail;
+  }
 }
 
 const parked = new Map<string, CliProcess>();
@@ -183,6 +211,22 @@ export async function retireAllCliProcesses(reason: string): Promise<void> {
   await Promise.all([...pendingRetires]);
 }
 
+export async function retireParkedCliProcessesOutsideScope(
+  nextScope: VibeCatalogScope | undefined,
+  reason: string,
+): Promise<void> {
+  const toRetire: CliProcess[] = [];
+  for (const [sessionId, cli] of [...parked.entries()]) {
+    if (cli.turnInFlight === true) continue;
+    if (nextScope === undefined || !scopesEqual(cli.attestedScope, nextScope)) {
+      parked.delete(sessionId);
+      unexpectedParkedExits.delete(sessionId);
+      toRetire.push(cli);
+    }
+  }
+  await Promise.all(toRetire.map((cli) => cli.retire([reason])));
+}
+
 export class CliProcess {
   readonly piSessionId: string;
   readonly requestSignature: string;
@@ -198,6 +242,7 @@ export class CliProcess {
   }
   compactionTainted = false;
   retired = false;
+  attestedScope: VibeCatalogScope | undefined;
   /** ACP session id (the transport's own handle). */
   acpSessionId = "";
   readonly sessionKey: string;
@@ -220,7 +265,7 @@ export class CliProcess {
   private readonly declaredNames: ReadonlySet<string>;
   readonly incarnationRoot: string;
   readonly vibeHome: string;
-  private readonly verifyLogin: (() => Promise<unknown>) | undefined;
+  private readonly verifyLogin: (() => Promise<LoginVerification>) | undefined;
   private retiring: Promise<void> | undefined;
   private readonly statusControllers = new Set<AbortController>();
 
@@ -231,7 +276,7 @@ export class CliProcess {
     private readonly toolsPath: string | undefined,
     private readonly sessionKeyInit: string,
     getStderr: () => string,
-    extra: { incarnationRoot: string; vibeHome: string; verifyLogin: (() => Promise<unknown>) | undefined },
+    extra: { incarnationRoot: string; vibeHome: string; verifyLogin: (() => Promise<LoginVerification>) | undefined },
   ) {
     this.piSessionId = input.sessionId;
     this.requestSignature = input.requestSignature;
@@ -269,7 +314,7 @@ export class CliProcess {
     const workspace = join(vibeHome, "workspace");
     input.signal?.throwIfAborted();
 
-    let verifyLogin: (() => Promise<unknown>) | undefined;
+    let verifyLogin: (() => Promise<LoginVerification>) | undefined;
     let toolsPath: string | undefined;
     let mcpServer: AcpMcpServerStdio | undefined;
 
@@ -374,6 +419,29 @@ export class CliProcess {
       }, { signal: input.signal });
       const acpSessionId = String(opened?.sessionId ?? "");
       if (!acpSessionId) throw new Error("vibe-acp session/new returned no sessionId");
+      let verifiedScope: VibeCatalogScope | undefined = input.attestedScope ? { ...input.attestedScope } : undefined;
+      if (input.verifyIdentityScope) {
+        let identity: unknown;
+        try {
+          identity = await client.request("_identity/read", { sessionId: acpSessionId }, { signal: input.signal });
+        } catch (err) {
+          if (input.signal?.aborted) throw err;
+          throw new VibeScopeVerificationError("unverified", {
+            detail: err instanceof Error ? err.message : String(err),
+          });
+        }
+        const attested = scopeFromIdentityPayload(identity, input.verifyIdentityScope.endpoint);
+        if (!attested) {
+          throw new VibeScopeVerificationError("unverified", {
+            detail: "identity response did not include an account id",
+          });
+        }
+        if (!scopesEqual(attested, input.verifyIdentityScope)) {
+          throw new VibeScopeVerificationError("mismatch", { attestedScope: attested });
+        }
+        verifiedScope = attested;
+        input.onIdentityVerified?.(attested);
+      }
       const configOptions: any[] = Array.isArray(opened?.configOptions)
         ? opened.configOptions
         : [];
@@ -528,12 +596,12 @@ export class CliProcess {
 
       currentConfigOptions = settledSnapshot;
 
-      // Remember the catalog only after model (and thinking) selection: a
-      // cold session/new may list only built-ins, while selecting a model
-      // can fetch the full remote catalog.
-      const offeredModels = rememberOfferedModels(currentConfigOptions, { authority: "partial" });
+      // Record the offered models only after model (and thinking)
+      // selection: a cold session/new may list only built-ins, while
+      // selecting a model can fetch the full remote catalog. Status only;
+      // the catalog itself lives in Pi's model store, never a private cache.
       recordStatus({
-        offeredModels: offeredModels.map((spec) => spec.id),
+        offeredModels: modelOptionsFromConfigOptions(currentConfigOptions).map((m) => m.id),
         configured: { model: input.modelId, effort: input.effort ?? "unset" },
       });
 
@@ -548,6 +616,7 @@ export class CliProcess {
       }
 
       instance = new CliProcess(proc, client, input, toolsPath, acpKey, getStderr, { incarnationRoot, vibeHome, verifyLogin });
+      instance.attestedScope = verifiedScope ? { ...verifiedScope } : undefined;
       instance.acpSessionId = acpSessionId;
       if (instance.nativeSearchEnabled) {
         instance.nativeSearchWatcher = watchNativeSearch((entry) => {
@@ -609,8 +678,8 @@ export class CliProcess {
     return this.getStderr();
   }
 
-  async verifyLoginLink(): Promise<void> {
-    if (this.verifyLogin) await this.verifyLogin();
+  async verifyLoginLink(): Promise<LoginVerification | undefined> {
+    return this.verifyLogin ? await this.verifyLogin() : undefined;
   }
 
   noteToolName(toolCallId: string, toolName: string): void {
@@ -800,6 +869,23 @@ export class CliProcess {
       const info = parseAccountInfo(account, identity);
       recordStatus({ account: info });
       return info;
+    } finally {
+      opAbort.abort();
+      this.statusControllers.delete(opAbort);
+      if (options?.signal) options.signal.removeEventListener("abort", forwardAbort);
+    }
+  }
+
+  async readIdentity(options?: { signal?: AbortSignal }): Promise<unknown> {
+    const opAbort = new AbortController();
+    this.statusControllers.add(opAbort);
+    const forwardAbort = () => opAbort.abort();
+    if (options?.signal) {
+      if (options.signal.aborted) opAbort.abort();
+      else options.signal.addEventListener("abort", forwardAbort, { once: true });
+    }
+    try {
+      return await this.client.request("_identity/read", { sessionId: this.acpSessionId }, { signal: opAbort.signal });
     } finally {
       opAbort.abort();
       this.statusControllers.delete(opAbort);
@@ -1000,7 +1086,7 @@ export function parseAccountInfo(account: any, identity: any): VibeAccountInfo {
  */
 export async function readAccountOnAcpClient(
   client: AcpClient,
-  options: { cwd: string; signal?: AbortSignal },
+  options: { cwd: string; signal?: AbortSignal; onConfigOptions?: (configOptions: unknown) => void },
 ): Promise<VibeAccountInfo> {
   let probeSessionId: string | undefined;
   try {
@@ -1009,6 +1095,9 @@ export async function readAccountOnAcpClient(
       { cwd: options.cwd, mcpServers: [] },
       { signal: options.signal },
     );
+    if (opened?.configOptions !== undefined) {
+      options.onConfigOptions?.(opened.configOptions);
+    }
     if (typeof opened?.sessionId === "string" && opened.sessionId.length > 0) {
       probeSessionId = opened.sessionId;
     }

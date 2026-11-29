@@ -221,6 +221,19 @@ export function slashCommandCollisionDisclosure(command: string): Disclosure {
   };
 }
 
+export function thinkingClampedDisclosure(
+  modelId: string,
+  requested: string,
+  effective: string,
+  offered: readonly string[],
+): Disclosure {
+  return {
+    key: `vibe-thinking-clamped:${modelId}`,
+    surface: "screen",
+    message: `${modelId} does not offer thinking level ${requested}; using ${effective} instead (${modelId} offers ${offered.join(", ")}).`,
+  };
+}
+
 export interface ParkedProcessExitInfo {
   code: number | null;
   signal: NodeJS.Signals | null;

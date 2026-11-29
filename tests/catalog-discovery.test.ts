@@ -1,45 +1,61 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync, readdirSync, existsSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { mkdtempSync, rmSync } from "node:fs";
+import { join } from "node:path";
 import {
-  FALLBACK_MODELS,
   MISTRAL_LIST_COSTS,
   PI_COMPACTION_HEADROOM_TOKENS,
   VIBE_EFFORTS,
+  assertImageSupport,
   computeVibeCompactionThreshold,
   effortFor,
+  isModelCostKnown,
+  modelCostStatus,
   modelSpecFor,
+  modelsFromAppServerConfig,
   modelsFromConfigOptions,
-  parseVibeCatalogCache,
+  parseCliRequestedThinking,
   piAheadContextWindow,
   setVibeCatalog,
   thinkingLevelMap,
   vibeCatalog,
   vibeModels,
-  assertImageSupport,
-  modelCostStatus,
-  isModelCostKnown,
   type VibeModelSpec,
 } from "../src/catalog.js";
-import {
-  adoptCatalogModels,
-  cachedOrFallbackCatalog,
-  probeStartup,
-  readCachedCatalog,
-  readCachedCatalogWithAuthority,
-  readHostVibeCatalog,
-  rememberOfferedModels,
-  startupCatalog,
-  writeCachedCatalog,
-} from "../src/model-discovery.js";
-import { catalogCachePath, hostCatalogCachePath } from "../src/data-dir.js";
-import { runtimeDir } from "../src/runtime-dir.js";
-import { killAllProcesses } from "../src/process-manager.js";
+import { readRegularFileNoFollow } from "../src/model-discovery.js";
+
+const LARGE_SPEC: VibeModelSpec = {
+  id: "mistral-large-4-0",
+  name: "Mistral Large 4.0",
+  rawContextWindow: 1_048_576,
+  vibeAutoCompactThreshold: 400_000,
+  contextWindow: 384_000,
+  maxTokens: 262_144,
+  supportsImages: true,
+  effortLevels: ["low", "medium", "high"],
+  effortLevelsKnown: true,
+  cost: { input: 0.7, output: 2.1, cacheRead: 0.07, cacheWrite: 0.07 },
+  costKnown: true,
+};
+
+const MEDIUM_SPEC: VibeModelSpec = {
+  id: "mistral-medium-latest",
+  name: "Mistral Medium Latest",
+  rawContextWindow: 262_144,
+  vibeAutoCompactThreshold: 202_144,
+  contextWindow: 186_144,
+  maxTokens: 262_144,
+  supportsImages: true,
+  effortLevels: ["off", "high"],
+  effortLevelsKnown: true,
+  cost: { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0.15 },
+  costKnown: true,
+};
+
+const FIXTURES: VibeModelSpec[] = [LARGE_SPEC, MEDIUM_SPEC];
 
 afterEach(() => {
-  setVibeCatalog(FALLBACK_MODELS);
+  setVibeCatalog([]);
 });
 
 describe("compaction windowing", () => {
@@ -69,130 +85,24 @@ describe("compaction windowing", () => {
   });
 });
 
-function vibeCacheEntry(models: unknown[]): Record<string, unknown> {
-  return {
-    hash1: {
-      stored_at_timestamp: 1_700_000_000,
-      payload: { models },
-    },
-  };
-}
-
-describe("parseVibeCatalogCache", () => {
-  it("parses window, vision, reasoning and list rates into a spec", () => {
-    const specs = parseVibeCatalogCache(
-      vibeCacheEntry([
-        {
-          id: "mistral-large-4-0",
-          label: "Mistral Large 4.0",
-          max_context_length: 1_048_576,
-          parameters: { reasoning: ["none", "low", "medium", "high"], auto_compact_threshold: 400_000 },
-          capabilities: { vision: true },
-          requires: null,
-        },
-      ]),
-    );
-    expect(specs).toHaveLength(1);
-    expect(specs[0]).toMatchObject({
-      id: "mistral-large-4-0",
-      name: "Mistral Large 4.0",
-      rawContextWindow: 1_048_576,
-      vibeAutoCompactThreshold: 400_000,
-      contextWindow: 384_000,
-      maxTokens: 262_144,
-      supportsImages: true,
-      effortLevels: ["off", "low", "medium", "high"],
-    });
-    expect(specs[0]?.cost).toEqual(MISTRAL_LIST_COSTS["mistral-large-4-0"]);
-  });
-
-  it("skips entries with a non-null requirement", () => {
-    const specs = parseVibeCatalogCache(
-      vibeCacheEntry([
-        { id: "mistral-large-4-0", max_context_length: 1_048_576, parameters: {}, capabilities: {}, requires: { plan: "pro" } },
-        { id: "mistral-medium-latest", max_context_length: 262_144, parameters: {}, capabilities: {}, requires: null },
-      ]),
-    );
-    expect(specs.map((spec) => spec.id)).toEqual(["mistral-medium-latest"]);
-  });
-
-  it("normalizes a single reasoning value and a derived threshold", () => {
-    const specs = parseVibeCatalogCache(
-      vibeCacheEntry([
-        {
-          id: "mistral-medium-latest",
-          label: "Mistral Medium Latest",
-          max_context_length: 262_144,
-          parameters: { reasoning: "none", auto_compact_threshold: null },
-          capabilities: { vision: true },
-          requires: null,
-        },
-      ]),
-    );
-    expect(specs[0]?.effortLevels).toEqual(["off"]);
-    expect(specs[0]?.vibeAutoCompactThreshold).toBe(202_144);
-    expect(specs[0]?.contextWindow).toBe(186_144);
-  });
-
-  it("marks text-only models as vision-free and leaves unlisted rates at zero", () => {
-    const specs = parseVibeCatalogCache(
-      vibeCacheEntry([
-        {
-          id: "zai-glm-5-3",
-          max_context_length: 262_144,
-          parameters: { reasoning: ["high"], auto_compact_threshold: null },
-          capabilities: { vision: false },
-          requires: null,
-        },
-        {
-          id: "future-model-9",
-          max_context_length: 262_144,
-          parameters: { reasoning: ["low"], auto_compact_threshold: null },
-          capabilities: { vision: true },
-          requires: null,
-        },
-      ]),
-    );
-    expect(specs.find((spec) => spec.id === "zai-glm-5-3")?.supportsImages).toBe(false);
-    expect(specs.find((spec) => spec.id === "zai-glm-5-3")?.cost.input).toBeGreaterThan(0);
-    expect(specs.find((spec) => spec.id === "future-model-9")?.cost).toEqual({
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-    });
-  });
-
-  it("returns nothing for an unexpected shape", () => {
-    expect(parseVibeCatalogCache(null)).toEqual([]);
-    expect(parseVibeCatalogCache("nope")).toEqual([]);
-    expect(parseVibeCatalogCache({})).toEqual([]);
-  });
-});
-
 describe("effort selection", () => {
   it("maps a supported level through unchanged", () => {
-    const spec = FALLBACK_MODELS.find((model) => model.id === "mistral-large-4-0")!;
-    expect(effortFor(spec, "high")).toBe("high");
-    expect(effortFor(spec, "low")).toBe("low");
-    const medium = FALLBACK_MODELS.find((model) => model.id === "mistral-medium-latest")!;
-    expect(effortFor(medium, "off")).toBe("off");
-    expect(effortFor(medium, "high")).toBe("high");
+    expect(effortFor(LARGE_SPEC, "high")).toBe("high");
+    expect(effortFor(LARGE_SPEC, "low")).toBe("low");
+    expect(effortFor(MEDIUM_SPEC, "off")).toBe("off");
+    expect(effortFor(MEDIUM_SPEC, "high")).toBe("high");
   });
 
   it("returns undefined only when Pi asked for no level", () => {
-    const spec = FALLBACK_MODELS.find((model) => model.id === "mistral-large-4-0")!;
-    expect(effortFor(spec, undefined)).toBeUndefined();
+    expect(effortFor(LARGE_SPEC, undefined)).toBeUndefined();
   });
 
   it("refuses an unsupported level loudly and never clamps", () => {
-    const spec = FALLBACK_MODELS.find((model) => model.id === "mistral-large-4-0")!;
-    expect(() => effortFor(spec, "xhigh")).toThrow(/xhigh/);
-    expect(() => effortFor(spec, "xhigh")).toThrow(/low.*medium.*high/);
-    expect(() => effortFor(spec, "max")).toThrow(/does not offer thinking level max/);
-    // The refusal names the offered levels and forbids a silent downgrade.
+    expect(() => effortFor(LARGE_SPEC, "xhigh")).toThrow(/xhigh/);
+    expect(() => effortFor(LARGE_SPEC, "xhigh")).toThrow(/low.*medium.*high/);
+    expect(() => effortFor(LARGE_SPEC, "max")).toThrow(/does not offer thinking level max/);
     try {
-      effortFor(spec, "xhigh");
+      effortFor(LARGE_SPEC, "xhigh");
       throw new Error("expected a refusal");
     } catch (error) {
       expect((error as Error).message).toContain("low");
@@ -201,16 +111,14 @@ describe("effort selection", () => {
   });
 
   it("builds a thinking map that advertises only offered levels", () => {
-    const spec = FALLBACK_MODELS.find((model) => model.id === "mistral-large-4-0")!;
-    const map = thinkingLevelMap(spec);
+    const map = thinkingLevelMap(LARGE_SPEC);
     expect(map.low).toBe("low");
     expect(map.medium).toBe("medium");
     expect(map.high).toBe("high");
     expect(map.off).toBeNull();
     expect(map.xhigh).toBeNull();
     expect(map.max).toBeNull();
-    const medium = FALLBACK_MODELS.find((model) => model.id === "mistral-medium-latest")!;
-    const mediumMap = thinkingLevelMap(medium);
+    const mediumMap = thinkingLevelMap(MEDIUM_SPEC);
     expect(mediumMap.off).toBe("off");
     expect(mediumMap.low).toBeNull();
   });
@@ -237,14 +145,13 @@ describe("image support and catalog rows", () => {
   });
 
   it("does not refuse a vision model or an unknown model id", () => {
-    const vision = FALLBACK_MODELS.find((model) => model.id === "mistral-large-4-0")!;
-    setVibeCatalog(FALLBACK_MODELS);
-    expect(() => assertImageSupport(vision.id, [{ type: "image" } as never])).not.toThrow();
+    setVibeCatalog(FIXTURES);
+    expect(() => assertImageSupport(LARGE_SPEC.id, [{ type: "image" } as never])).not.toThrow();
     expect(() => assertImageSupport("unknown-model", [{ type: "image" } as never])).not.toThrow();
   });
 
   it("registers rows that carry the Pi-ahead window, vision input and list rates", () => {
-    const rows = vibeModels({ images: true });
+    const rows = vibeModels({ images: true }, FIXTURES);
     const large = rows.find((row: any) => row.id === "mistral-large-4-0");
     expect(large).toMatchObject({
       contextWindow: 384_000,
@@ -252,33 +159,37 @@ describe("image support and catalog rows", () => {
       input: ["text", "image"],
     });
     expect(large?.cost.input).toBe(0.7);
-    const textRows = vibeModels();
+    const textRows = vibeModels({}, FIXTURES);
     for (const row of textRows) expect(row.input).toEqual(["text"]);
     const medium = rows.find((row: any) => row.id === "mistral-medium-latest");
     expect(medium).toMatchObject({ contextWindow: 186_144, maxTokens: 262_144 });
   });
 
-  it("starts from the two built-in models", () => {
-    expect(vibeCatalog().map((spec) => spec.id)).toEqual(["mistral-large-4-0", "mistral-medium-latest"]);
-    expect(modelSpecFor("mistral-large-4-0")?.contextWindow).toBe(384_000);
-    expect(modelSpecFor("mistral-medium-latest")?.contextWindow).toBe(186_144);
+  it("starts empty with no built-in models", () => {
+    setVibeCatalog([]);
+    expect(vibeCatalog()).toEqual([]);
+    expect(modelSpecFor("mistral-large-4-0")).toBeUndefined();
   });
 });
 
 describe("costKnown reporting", () => {
+  function specsFromAppConfig(models: unknown[]): VibeModelSpec[] {
+    return modelsFromAppServerConfig({ models }).models;
+  }
+
   it("marks a known catalog model as api-equivalent", () => {
-    const specs = parseVibeCatalogCache(
-      vibeCacheEntry([
-        {
-          id: "mistral-large-4-0",
-          label: "Mistral Large 4.0",
-          max_context_length: 1_048_576,
-          parameters: { reasoning: ["low", "medium", "high"], auto_compact_threshold: 400_000 },
-          capabilities: { vision: true },
-          requires: null,
-        },
-      ]),
-    );
+    const specs = specsFromAppConfig([
+      {
+        alias: "mistral-large-4-0",
+        displayName: "Mistral Large 4.0",
+        maxContextLength: 1_048_576,
+        autoCompactThreshold: 400_000,
+        supportsImages: true,
+        thinkingLevels: ["low", "medium", "high"],
+        requires: null,
+        source: "catalog",
+      },
+    ]);
     expect(specs[0]?.costKnown).toBe(true);
     expect(modelCostStatus(specs[0]!)).toBe("api-equivalent");
     expect(modelCostStatus("mistral-large-4-0")).toBe("api-equivalent");
@@ -286,17 +197,17 @@ describe("costKnown reporting", () => {
   });
 
   it("marks an unlisted model as unknown with zero-cost placeholders", () => {
-    const specs = parseVibeCatalogCache(
-      vibeCacheEntry([
-        {
-          id: "future-model-9",
-          max_context_length: 262_144,
-          parameters: { reasoning: ["low"], auto_compact_threshold: null },
-          capabilities: { vision: true },
-          requires: null,
-        },
-      ]),
-    );
+    const specs = specsFromAppConfig([
+      {
+        alias: "future-model-9",
+        displayName: "Future",
+        maxContextLength: 262_144,
+        supportsImages: true,
+        thinkingLevels: ["low"],
+        requires: null,
+        source: "catalog",
+      },
+    ]);
     expect(specs[0]?.costKnown).toBe(false);
     expect(modelCostStatus(specs[0]!)).toBe("unknown");
     expect(modelCostStatus("future-model-9")).toBe("unknown");
@@ -314,7 +225,7 @@ describe("costKnown reporting", () => {
   });
 
   it("vibeModels exposes costKnown and costBasis on every registered row", () => {
-    const listed = vibeModels({}, FALLBACK_MODELS);
+    const listed = vibeModels({}, FIXTURES);
     for (const row of listed) {
       expect(row.costKnown).toBe(true);
       expect(row.costBasis).toBe("api-equivalent");
@@ -331,16 +242,19 @@ describe("costKnown reporting", () => {
 
 describe("modelsFromConfigOptions", () => {
   it("builds specs for offered models, preserving known windows, vision and cost", () => {
-    const specs = modelsFromConfigOptions([
-      {
-        id: "model",
-        options: [
-          { value: "mistral-large-4-0", name: "Mistral Large 4.0" },
-          { value: "mistral-medium-latest", name: "Mistral Medium Latest" },
-        ],
-      },
-      { id: "thinking", options: [{ value: "off" }, { value: "high" }] },
-    ]);
+    const specs = modelsFromConfigOptions(
+      [
+        {
+          id: "model",
+          options: [
+            { value: "mistral-large-4-0", name: "Mistral Large 4.0" },
+            { value: "mistral-medium-latest", name: "Mistral Medium Latest" },
+          ],
+        },
+        { id: "thinking", options: [{ value: "off" }, { value: "high" }] },
+      ],
+      FIXTURES,
+    );
     expect(specs.map((spec) => spec.id)).toEqual(["mistral-large-4-0", "mistral-medium-latest"]);
     const large = specs.find((spec) => spec.id === "mistral-large-4-0")!;
     expect(large.contextWindow).toBe(384_000);
@@ -370,391 +284,97 @@ describe("modelsFromConfigOptions", () => {
   });
 });
 
-describe("model-discovery cache", () => {
-  it("round-trips the discovered catalog through the tether cache", () => {
-    const specs = [...FALLBACK_MODELS];
-    writeCachedCatalog(specs);
-    expect(readCachedCatalog()).toEqual(specs);
-    const raw = JSON.parse(readFileSync(catalogCachePath(), "utf8"));
-    expect(raw.models).toHaveLength(2);
-  });
-
-  it("preserves costKnown through the cache round-trip", () => {
-    const known = parseVibeCatalogCache(
-      vibeCacheEntry([
-        {
-          id: "mistral-large-4-0",
-          label: "Mistral Large 4.0",
-          max_context_length: 1_048_576,
-          parameters: { reasoning: ["low", "medium", "high"], auto_compact_threshold: 400_000 },
-          capabilities: { vision: true },
-          requires: null,
-        },
-        {
-          id: "future-model-9",
-          max_context_length: 262_144,
-          parameters: { reasoning: ["low"], auto_compact_threshold: null },
-          capabilities: { vision: true },
-          requires: null,
-        },
-      ]),
-    );
-    writeCachedCatalog(known);
-    const raw = JSON.parse(readFileSync(catalogCachePath(), "utf8"));
-    expect(raw.models.find((m: any) => m.id === "mistral-large-4-0").costKnown).toBe(true);
-    expect(raw.models.find((m: any) => m.id === "future-model-9").costKnown).toBe(false);
-    const roundTripped = readCachedCatalog();
-    expect(roundTripped?.find((m) => m.id === "mistral-large-4-0")?.costKnown).toBe(true);
-    expect(roundTripped?.find((m) => m.id === "future-model-9")?.costKnown).toBe(false);
-    expect(modelCostStatus(roundTripped!.find((m) => m.id === "future-model-9")!)).toBe("unknown");
-  });
-
-  it("cachedOrFallbackCatalog returns cache, then host, then fallback synchronously", () => {
-    // No cache/host present in this fresh env: falls back to built-ins.
-    const fallback = cachedOrFallbackCatalog();
-    expect(fallback.source).toBe("fallback");
-    expect(fallback.models.map((m) => m.id)).toEqual(["mistral-large-4-0", "mistral-medium-latest"]);
-    // Host cache supplies models when the private cache is empty.
-    const hostPath = hostCatalogCachePath();
-    mkdirSync(dirname(hostPath), { recursive: true });
-    writeFileSync(hostPath, JSON.stringify(vibeCacheEntry([
-      {
-        id: "mistral-large-4-0",
-        label: "Mistral Large 4.0",
-        max_context_length: 1_048_576,
-        parameters: { reasoning: ["low", "medium", "high"], auto_compact_threshold: 400_000 },
-        capabilities: { vision: true },
-        requires: null,
-      },
-    ])));
-    const host = cachedOrFallbackCatalog();
-    expect(host.source).toBe("host");
-    expect(host.models.map((m) => m.id)).toEqual(["mistral-large-4-0"]);
-    // Private cache wins over the host cache.
-    writeCachedCatalog(FALLBACK_MODELS);
-    const cached = cachedOrFallbackCatalog();
-    expect(cached.source).toBe("cache");
-    expect(cached.models.map((m) => m.id)).toEqual(["mistral-large-4-0", "mistral-medium-latest"]);
-  });
-
-  it("contributes nothing from a missing or corrupt cache", () => {
-    expect(readCachedCatalog()).toBeUndefined();
-    const path = catalogCachePath();
-    mkdirSync(dirname(path), { recursive: true });
-    writeFileSync(path, "{not json");
-    expect(readCachedCatalog()).toBeUndefined();
-  });
-
-  it("reads the official host catalog cache without touching credentials", () => {
-    const hostPath = hostCatalogCachePath();
-    mkdirSync(dirname(hostPath), { recursive: true });
-    writeFileSync(hostPath, JSON.stringify(vibeCacheEntry([
-      {
-        id: "mistral-large-4-0",
-        label: "Mistral Large 4.0",
-        max_context_length: 1_048_576,
-        parameters: { reasoning: ["low", "medium", "high"], auto_compact_threshold: 400_000 },
-        capabilities: { vision: true },
-        requires: null,
-      },
-    ])));
-    const host = readHostVibeCatalog();
-    expect(host?.map((spec) => spec.id)).toEqual(["mistral-large-4-0"]);
-    expect(host?.[0]?.contextWindow).toBe(384_000);
-  });
-
-  it("preserves a richer catalog when a cold session offers only built-ins", () => {
-    const rich = parseVibeCatalogCache(
-      vibeCacheEntry([
-        { id: "deepseek-v4-1-flash-1017", label: "DeepSeek V4.1 Flash", max_context_length: 262_144, parameters: { reasoning: ["low"], auto_compact_threshold: null }, capabilities: { vision: false }, requires: null },
-        { id: "mistral-large-4-0", label: "Mistral Large 4.0", max_context_length: 1_048_576, parameters: { reasoning: ["low", "medium", "high"], auto_compact_threshold: 400_000 }, capabilities: { vision: true }, requires: null },
-        { id: "mistral-medium-latest", label: "Mistral Medium Latest", max_context_length: 262_144, parameters: { reasoning: ["off", "high"], auto_compact_threshold: null }, capabilities: { vision: true }, requires: null },
-        { id: "mistral-medium-3.5", label: "Mistral Medium 3.5", max_context_length: 262_144, parameters: { reasoning: ["low"], auto_compact_threshold: null }, capabilities: { vision: false }, requires: null },
-        { id: "zai-glm-5-3", label: "GLM 5.3", max_context_length: 262_144, parameters: { reasoning: ["low"], auto_compact_threshold: null }, capabilities: { vision: false }, requires: null },
-        { id: "zai-glm-5-3-flash", label: "GLM 5.3 Flash", max_context_length: 262_144, parameters: { reasoning: ["low"], auto_compact_threshold: null }, capabilities: { vision: false }, requires: null },
-      ]),
-    );
-    expect(rich).toHaveLength(6);
-    setVibeCatalog(rich);
-    expect(vibeCatalog()).toHaveLength(6);
-    const remembered = rememberOfferedModels([
+describe("modelsFromConfigOptions active-only thinking levels", () => {
+  it("applies thinking levels only to the active model", () => {
+    const specs = modelsFromConfigOptions([
       {
         id: "model",
+        currentValue: "deepseek-v4-1-flash-1017",
         options: [
-          { value: "mistral-large-4-0", name: "Mistral Large 4.0" },
-          { value: "mistral-medium-latest", name: "Mistral Medium Latest" },
+          { value: "deepseek-v4-1-flash-1017", name: "DeepSeek V4.1 Flash" },
+          { value: "zai-glm-5-3", name: "GLM 5.3" },
         ],
       },
-      { id: "thinking", options: [{ value: "low" }, { value: "high" }] },
+      { id: "thinking", currentValue: "max", options: [{ value: "off" }, { value: "low" }, { value: "high" }, { value: "max" }] },
     ]);
-    expect(remembered.map((spec) => spec.id)).toContain("deepseek-v4-1-flash-1017");
-    expect(vibeCatalog().map((spec) => spec.id)).toContain("deepseek-v4-1-flash-1017");
-    expect(modelSpecFor("deepseek-v4-1-flash-1017")).toBeDefined();
-    expect(vibeCatalog()).toHaveLength(6);
-  });
-
-  it("retains unlisted models on an equal-sized partial replacement", () => {
-    const spec = (id: string): VibeModelSpec => ({
-      id,
-      name: id,
-      rawContextWindow: 262_144,
-      vibeAutoCompactThreshold: 202_144,
-      contextWindow: 186_144,
-      maxTokens: 262_144,
-      supportsImages: false,
-      effortLevels: ["low"],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      costKnown: false,
-    });
-    setVibeCatalog([spec("model-a"), spec("model-b")]);
-    const remembered = rememberOfferedModels(
-      [
-        {
-          id: "model",
-          options: [
-            { value: "model-a", name: "model-a" },
-            { value: "model-c", name: "model-c" },
-          ],
-        },
-        { id: "thinking", options: [{ value: "low" }] },
-      ],
-      { authority: "partial" },
-    );
-    expect(remembered.map((entry) => entry.id)).toEqual(["model-a", "model-c", "model-b"]);
-    expect(vibeCatalog().map((entry) => entry.id)).toEqual(["model-a", "model-c", "model-b"]);
-  });
-
-  it("evicts stale models on a smaller authoritative catalog", () => {
-    const spec = (id: string): VibeModelSpec => ({
-      id,
-      name: id,
-      rawContextWindow: 262_144,
-      vibeAutoCompactThreshold: 202_144,
-      contextWindow: 186_144,
-      maxTokens: 262_144,
-      supportsImages: false,
-      effortLevels: ["low"],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      costKnown: false,
-    });
-    setVibeCatalog([spec("model-a"), spec("model-b"), spec("model-c")]);
-    const remembered = rememberOfferedModels(
-      [
-        {
-          id: "model",
-          options: [
-            { value: "model-a", name: "model-a" },
-            { value: "model-b", name: "model-b" },
-          ],
-        },
-        { id: "thinking", options: [{ value: "low" }] },
-      ],
-      { authority: "authoritative" },
-    );
-    expect(remembered.map((entry) => entry.id)).toEqual(["model-a", "model-b"]);
-    expect(vibeCatalog().map((entry) => entry.id)).toEqual(["model-a", "model-b"]);
-  });
-
-  it("adopts offered models into the live catalog and cache", () => {
-    const offered = rememberOfferedModels([
-      { id: "model", options: [{ value: "mistral-large-4-0", name: "Mistral Large 4.0" }] },
-      { id: "thinking", options: [{ value: "low" }, { value: "high" }] },
-    ]);
-    expect(offered.map((spec) => spec.id)).toEqual(["mistral-large-4-0", "mistral-medium-latest"]);
-    expect(modelSpecFor("mistral-large-4-0")).toBeDefined();
-    expect(readCachedCatalog()?.map((spec) => spec.id)).toEqual(["mistral-large-4-0", "mistral-medium-latest"]);
+    const deepseek = specs.find((s) => s.id === "deepseek-v4-1-flash-1017");
+    const glm = specs.find((s) => s.id === "zai-glm-5-3");
+    expect(deepseek?.effortLevels).toEqual(["off", "low", "high", "max"]);
+    expect(deepseek?.effortLevelsKnown).toBe(true);
+    expect(glm?.effortLevels).toEqual([]);
+    expect(glm?.effortLevelsKnown).toBe(false);
+    expect(glm?.effortLevels).not.toContain("off");
+    const rows = vibeModels({}, specs);
+    const glmRow = rows.find((row: any) => row.id === "zai-glm-5-3");
+    expect(glmRow?.reasoning).toBe(false);
+    expect(glmRow?.thinkingLevelMap.off).toBeNull();
+    expect(Object.values(glmRow?.thinkingLevelMap ?? {})).toEqual([null, null, null, null, null, null, null]);
+    const deepseekRow = rows.find((row: any) => row.id === "deepseek-v4-1-flash-1017");
+    expect(deepseekRow?.thinkingLevelMap.off).toBe("off");
+    expect(deepseekRow?.thinkingLevelMap.max).toBe("max");
   });
 });
 
-describe("model-discovery probe", () => {
-  const tempDirs: string[] = [];
+describe("readRegularFileNoFollow", () => {
+  const dirs: string[] = [];
 
-  function fakeAcpBin(script: string): string {
-    const dir = mkdtempSync(join(tmpdir(), "t-fake-acp-"));
-    tempDirs.push(dir);
-    const bin = join(dir, "vibe-acp");
-    writeFileSync(bin, script);
-    chmodSync(bin, 0o755);
-    process.env.PI_MISTRAL_VIBE_TETHER_CLI = bin;
-    return bin;
+  function freshDir(prefix: string): string {
+    const dir = mkdtempSync(join(tmpdir(), prefix));
+    dirs.push(dir);
+    return dir;
   }
 
   afterEach(() => {
-    for (const dir of tempDirs.splice(0)) {
+    for (const dir of dirs.splice(0)) {
       try {
         rmSync(dir, { recursive: true, force: true });
       } catch {
         /* best-effort */
       }
     }
-    delete process.env.PI_MISTRAL_VIBE_TETHER_CLI;
   });
 
-  it("discovers the catalog over a fake ACP handshake", async () => {
-    const hostHome = process.env.PI_MISTRAL_VIBE_TETHER_SOURCE_VIBE_HOME!;
-    writeFileSync(join(hostHome, ".env"), "VIBE_TOKEN=placeholder\n");
-    fakeAcpBin(`#!/usr/bin/env node
-const { createInterface } = require("node:readline");
-const rl = createInterface({ input: process.stdin });
-rl.on("line", (line) => {
-  let msg;
-  try { msg = JSON.parse(line); } catch { return; }
-  if (!msg.method || msg.id === undefined) return;
-  if (msg.method === "initialize") {
-    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { agentCapabilities: { promptCapabilities: { image: true } }, protocolVersion: 1 } }) + "\\n");
-  } else if (msg.method === "session/new") {
-    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [
-      { id: "model", options: [{ value: "mistral-large-4-0", name: "Mistral Large 4.0" }] },
-      { id: "thinking", options: [{ value: "low" }, { value: "high" }] },
-    ] } }) + "\\n");
-  } else {
-    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "nope" } }) + "\\n");
-  }
+  it("reads a regular file", () => {
+    const dir = freshDir("t-nofollow-");
+    const file = join(dir, "models-store.json");
+    writeFileSync(file, "hello");
+    expect(readRegularFileNoFollow(file)).toBe("hello");
+  });
+
+  it("refuses a symlinked leaf while reading through a symlinked home directory", () => {
+    const root = freshDir("t-nofollow-root-");
+    const realHome = join(root, "real-home");
+    mkdirSync(realHome, { recursive: true });
+    const leaf = join(realHome, "models-store.json");
+    writeFileSync(leaf, "leaf-contents");
+    const linkHome = join(root, "link-home");
+    symlinkSync(realHome, linkHome);
+    expect(readRegularFileNoFollow(join(linkHome, "models-store.json"))).toBe("leaf-contents");
+
+    const target = join(root, "target.json");
+    writeFileSync(target, "target-contents");
+    const visitorHome = join(root, "visitor-home");
+    mkdirSync(visitorHome, { recursive: true });
+    symlinkSync(target, join(visitorHome, "models-store.json"));
+    expect(readRegularFileNoFollow(join(visitorHome, "models-store.json"))).toBeUndefined();
+    expect(readRegularFileNoFollow(join(root, "missing.json"))).toBeUndefined();
+  });
 });
-process.on("SIGTERM", () => process.exit(0));
-`);
-    const probed = await probeStartup(true);
-    expect(probed.image).toBe(true);
-    expect(probed.models.map((spec: VibeModelSpec) => spec.id)).toEqual(["mistral-large-4-0"]);
-    expect(probed.models[0]?.contextWindow).toBe(384_000);
-  });
 
-  it("does not hang on a silent child when the signal aborts and removes its probe home", async () => {
-    const hostHome = process.env.PI_MISTRAL_VIBE_TETHER_SOURCE_VIBE_HOME!;
-    writeFileSync(join(hostHome, ".env"), "VIBE_TOKEN=placeholder\n");
-    const pidDir = mkdtempSync(join(tmpdir(), "t-pid-"));
-    tempDirs.push(pidDir);
-    const pidFile = join(pidDir, "pid.txt");
-    fakeAcpBin(`#!/usr/bin/env node
-const { writeFileSync } = require("node:fs");
-writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
-process.on("SIGTERM", () => process.exit(0));
-process.stdin.resume();
-setInterval(() => {}, 1000);
-`);
-    const controller = new AbortController();
-    let settled = false;
-    let result: unknown;
-    const probing = probeStartup(true, { signal: controller.signal }).then((value) => {
-      settled = true;
-      result = value;
-    });
-    // Let the child spawn and the initialize request go out, then abort.
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    controller.abort();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-    try {
-      // A live silent child must not hang the probe.
-      expect(settled).toBe(true);
-      await probing;
-      expect(result).toEqual(expect.objectContaining({ models: [] }));
-      // The probe home must be gone.
-      const runtimeEntries = existsSync(runtimeDir()) ? readdirSync(runtimeDir()) : [];
-      expect(runtimeEntries.filter((entry) => entry.startsWith("probe"))).toEqual([]);
-      // The child must have been observed exiting, not left running.
-      if (existsSync(pidFile)) {
-        const pid = Number(readFileSync(pidFile, "utf8").trim());
-        if (Number.isFinite(pid) && pid > 0) {
-          expect(() => process.kill(pid, 0)).toThrow();
-        }
-      }
-    } finally {
-      await killAllProcesses();
-    }
-  });
-
-  it("uses the cache without probing and falls back to the built-ins", async () => {
-    writeCachedCatalog(FALLBACK_MODELS);
-    process.env.PI_MISTRAL_VIBE_TETHER_CLI = "/nonexistent/vibe-acp";
-    const cached = await startupCatalog();
-    expect(cached.models.map((spec) => spec.id)).toEqual(["mistral-large-4-0", "mistral-medium-latest"]);
-  });
-
-  it("startupCatalog over a cold session/new probe writes partial authority and preserves known models", async () => {
-    const hostHome = process.env.PI_MISTRAL_VIBE_TETHER_SOURCE_VIBE_HOME!;
-    writeFileSync(join(hostHome, ".env"), "VIBE_TOKEN=placeholder\n");
-    fakeAcpBin(`#!/usr/bin/env node
-const { createInterface } = require("node:readline");
-const rl = createInterface({ input: process.stdin });
-rl.on("line", (line) => {
-  let msg;
-  try { msg = JSON.parse(line); } catch { return; }
-  if (!msg.method || msg.id === undefined) return;
-  if (msg.method === "initialize") {
-    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { agentCapabilities: { promptCapabilities: { image: true } }, protocolVersion: 1 } }) + "\\n");
-  } else if (msg.method === "session/new") {
-    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [
-      { id: "model", options: [{ value: "mistral-large-4-0", name: "Mistral Large 4.0" }, { value: "mistral-medium-latest", name: "Mistral Medium Latest" }] },
-      { id: "thinking", options: [{ value: "low" }, { value: "high" }] },
-    ] } }) + "\\n");
-  } else {
-    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "nope" } }) + "\\n");
-  }
-});
-process.on("SIGTERM", () => process.exit(0));
-`);
-    const deepseek: VibeModelSpec = {
-      id: "deepseek-v4-1-flash-1017",
-      name: "DeepSeek V4.1 Flash",
-      rawContextWindow: 262_144,
-      vibeAutoCompactThreshold: 202_144,
-      contextWindow: 186_144,
-      maxTokens: 262_144,
-      supportsImages: false,
-      effortLevels: ["low"],
-      cost: MISTRAL_LIST_COSTS["deepseek-v4-1-flash-1017"] ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      costKnown: true,
-    };
-    setVibeCatalog([...FALLBACK_MODELS, deepseek]);
-    expect(vibeCatalog().map((spec) => spec.id)).toContain("deepseek-v4-1-flash-1017");
-    const result = await startupCatalog();
-    expect(result.models.map((spec) => spec.id)).toContain("deepseek-v4-1-flash-1017");
-    expect(vibeCatalog().map((spec) => spec.id)).toContain("deepseek-v4-1-flash-1017");
-    const cached = readCachedCatalogWithAuthority();
-    expect(cached?.authority).toBe("partial");
-    expect(cached?.models.map((spec) => spec.id)).toContain("deepseek-v4-1-flash-1017");
-  });
-
-  it("adoptCatalogModels merges on partial/default and only evicts on explicit authoritative", () => {
-    const spec = (id: string): VibeModelSpec => ({
-      id,
-      name: id,
-      rawContextWindow: 262_144,
-      vibeAutoCompactThreshold: 202_144,
-      contextWindow: 186_144,
-      maxTokens: 262_144,
-      supportsImages: false,
-      effortLevels: ["low"],
-      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-      costKnown: false,
-    });
-    const adopt = adoptCatalogModels;
-    expect(typeof adopt).toBe("function");
-    // Default authority is partial: offered specs update by id, unlisted stay.
-    setVibeCatalog([spec("model-a"), spec("model-b")]);
-    const merged = adopt!([spec("model-a"), spec("model-c")]);
-    expect(merged.map((entry) => entry.id)).toEqual(["model-a", "model-c", "model-b"]);
-    expect(vibeCatalog().map((entry) => entry.id)).toEqual(["model-a", "model-c", "model-b"]);
-    expect(readCachedCatalogWithAuthority()?.authority).toBe("partial");
-    expect(readCachedCatalogWithAuthority()?.models.map((entry) => entry.id)).toEqual([
-      "model-a",
-      "model-c",
-      "model-b",
-    ]);
-    // Explicit partial behaves the same way.
-    setVibeCatalog([spec("model-a"), spec("model-b")]);
-    const mergedExplicit = adopt!([spec("model-a"), spec("model-c")], { authority: "partial" });
-    expect(mergedExplicit.map((entry) => entry.id)).toEqual(["model-a", "model-c", "model-b"]);
-    // Empty incoming never wipes or overwrites, even as authoritative.
-    const still = adopt!([], { authority: "authoritative" });
-    expect(still.map((entry) => entry.id)).toEqual(["model-a", "model-c", "model-b"]);
-    expect(vibeCatalog().map((entry) => entry.id)).toEqual(["model-a", "model-c", "model-b"]);
-    // Only explicit authoritative evicts unlisted models.
-    setVibeCatalog([spec("model-a"), spec("model-b"), spec("model-c")]);
-    const replaced = adopt!([spec("model-a"), spec("model-b")], { authority: "authoritative" });
-    expect(replaced.map((entry) => entry.id)).toEqual(["model-a", "model-b"]);
-    expect(vibeCatalog().map((entry) => entry.id)).toEqual(["model-a", "model-b"]);
-    expect(readCachedCatalogWithAuthority()?.authority).toBe("authoritative");
-    expect(readCachedCatalogWithAuthority()?.models.map((entry) => entry.id)).toEqual(["model-a", "model-b"]);
+describe("parseCliRequestedThinking", () => {
+  it("parses --thinking and --model suffixes with explicit-thinking precedence", () => {
+    expect(parseCliRequestedThinking(["--thinking", "xhigh"])).toBe("xhigh");
+    expect(parseCliRequestedThinking(["--thinking=medium"])).toBe("medium");
+    expect(parseCliRequestedThinking(["--thinking", "off"])).toBe("off");
+    expect(parseCliRequestedThinking(["--model", "mistral-vibe/deepseek-v4-1-flash-1017:xhigh"])).toBe("xhigh");
+    expect(parseCliRequestedThinking(["--model=mistral-vibe/deepseek-v4-1-flash-1017:high"])).toBe("high");
+    expect(parseCliRequestedThinking(["--", "--thinking", "xhigh"])).toBeUndefined();
+    expect(parseCliRequestedThinking(["--model", "mistral-vibe/deepseek-v4-1-flash-1017:xhigh", "--thinking", "low"])).toBe("low");
+    expect(parseCliRequestedThinking(["--thinking", "low", "--model", "mistral-vibe/deepseek-v4-1-flash-1017:xhigh"])).toBe("low");
+    expect(parseCliRequestedThinking(["--session", "high", "--thinking", "max"])).toBe("max");
+    expect(parseCliRequestedThinking(["--session", "xhigh"])).toBeUndefined();
+    expect(parseCliRequestedThinking([])).toBeUndefined();
+    expect(parseCliRequestedThinking(["--model", "mistral-vibe/deepseek-v4-1-flash-1017"])).toBeUndefined();
+    expect(parseCliRequestedThinking(["--model", "mistral-vibe/deepseek-v4-1-flash-1017:bogus"])).toBeUndefined();
   });
 });

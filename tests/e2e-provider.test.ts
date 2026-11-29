@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   chmodSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -65,8 +66,39 @@ import { sessionVibeHome } from "../src/data-dir.js";
 import { cleanupRuntimeDir, resetRuntimeDirForTests, runtimeDir } from "../src/runtime-dir.js";
 import { resetDisclosuresForTests, STRICT_ENV } from "../src/degradations.js";
 import { resetLoginFaultForTests } from "../src/login.js";
-import { FALLBACK_MODELS, modelSpecFor, parseVibeCatalogCache, setVibeCatalog, vibeCatalog } from "../src/catalog.js";
-import { readCachedCatalogWithAuthority } from "../src/model-discovery.js";
+import { modelSpecFor, setVibeCatalog, vibeCatalog, type VibeModelSpec } from "../src/catalog.js";
+import { createVibeProvider, serializeVibeScope } from "../src/model-discovery.js";
+import { createModels, InMemoryModelsStore } from "@earendil-works/pi-ai";
+
+const LARGE_SPEC: VibeModelSpec = {
+  id: "mistral-large-4-0",
+  name: "Mistral Large 4.0",
+  rawContextWindow: 1_048_576,
+  vibeAutoCompactThreshold: 400_000,
+  contextWindow: 384_000,
+  maxTokens: 262_144,
+  supportsImages: true,
+  effortLevels: ["low", "medium", "high"],
+  effortLevelsKnown: true,
+  cost: { input: 0.7, output: 2.1, cacheRead: 0.07, cacheWrite: 0.07 },
+  costKnown: true,
+};
+
+const MEDIUM_SPEC: VibeModelSpec = {
+  id: "mistral-medium-latest",
+  name: "Mistral Medium Latest",
+  rawContextWindow: 262_144,
+  vibeAutoCompactThreshold: 202_144,
+  contextWindow: 186_144,
+  maxTokens: 262_144,
+  supportsImages: true,
+  effortLevels: ["off", "high"],
+  effortLevelsKnown: true,
+  cost: { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0.15 },
+  costKnown: true,
+};
+
+const FIXTURES: VibeModelSpec[] = [LARGE_SPEC, MEDIUM_SPEC];
 import { stopHandoffBroker } from "../src/handoff-broker.js";
 import { OVERFLOW_PREFIX, rewriteOverflowMessage } from "../src/overflow.js";
 import { isContextOverflow } from "@earendil-works/pi-ai";
@@ -154,6 +186,12 @@ if (scenario === "agent-absent") {
 if (scenario === "review3-missing-final-thinking") {
   const t = configOptions.find((o) => o.id === "thinking");
   if (t) t.currentValue = "high";
+}
+if (scenario === "deepseek-max") {
+  const t = configOptions.find((o) => o.id === "thinking");
+  if (t) { t.currentValue = "low"; t.options = [{ value: "none" }, { value: "low" }, { value: "high" }, { value: "max" }]; }
+  const m = configOptions.find((o) => o.id === "model");
+  if (m) { m.currentValue = "deepseek-v4-1-flash-1017"; m.options = [{ value: "mistral-large-4-0", name: "Mistral Large 4.0" }, { value: "mistral-medium-latest", name: "Mistral Medium Latest" }, { value: "deepseek-v4-1-flash-1017", name: "DeepSeek V4.1 Flash" }, { value: "zai-glm-5-3", name: "GLM 5.3" }]; }
 }
 let currentModeId = "auto";
 const availableModes = [{ id: "ask", name: "Ask" }, { id: "auto", name: "Auto" }];
@@ -459,7 +497,7 @@ rl.on("line", (line) => {
   } else if (msg.method === "_identity/read") {
     if (scenario === "review3-half-status") return;
     if (scenario === "silent-account") return;
-    send({ jsonrpc: "2.0", id, result: { workspace: "workspace-1", organization: "org-1", keyScope: "vibe:read", accessScope: "full" } });
+    send({ jsonrpc: "2.0", id, result: { id: "acct-default", workspace: { id: "ws-default", name: "workspace-1" }, organization: { id: "org-default", name: "org-1" }, keyScope: "vibe:read", accessScope: "full" } });
   } else {
     send({ jsonrpc: "2.0", id, error: { code: -32601, message: "unsupported method " + msg.method } });
   }
@@ -513,6 +551,7 @@ afterEach(async () => {
   delete process.env.FAKE_ACP_SCENARIO;
   delete process.env.FAKE_ACP_LOG;
   delete process.env.PI_MISTRAL_VIBE_TETHER_CLI;
+  delete process.env["PI_MISTRAL_VIBE_TETHER_APP_SERVER"];
   await retireAllCliProcesses("test-cleanup");
   await stopHandoffBroker();
   cleanupRuntimeDir();
@@ -520,7 +559,7 @@ afterEach(async () => {
   resetDisclosuresForTests();
   resetStatusForTests();
   resetLoginFaultForTests();
-  setVibeCatalog(FALLBACK_MODELS);
+  setVibeCatalog(FIXTURES);
   for (const dir of tempDirs.splice(0)) {
     try { rmSync(dir, { recursive: true, force: true }); } catch { /* best-effort */ }
   }
@@ -1131,7 +1170,11 @@ function fakePi() {
       if (!handlers.has(event)) handlers.set(event, []);
       handlers.get(event)!.push(handler);
     },
-    registerProvider: (id: string, config: any) => providers.push({ id, config }),
+    registerProvider: (...args: any[]) => {
+      const a = args[0];
+      if (typeof a === "object") providers.push({ id: a.id, provider: a, config: a });
+      else providers.push({ id: a, config: args[1] });
+    },
     registerCommand: (name: string, def: any) => commands.push({ name, def }),
     registerEntryRenderer: () => {},
     appendEntry: (entryType: string, data: any) => appended.push({ entryType, data }),
@@ -1139,8 +1182,125 @@ function fakePi() {
   return { pi, providers, commands, handlers, appended };
 }
 
+// Option B helpers: Pi model-store rows, agent seeding, and a fake
+// vibe-app-server speaking real ACP JSON-RPC over stdio.
+const PROVIDER_ID = "mistral-vibe";
+
+function piModelFor(id: string, opts: { name?: string; supportsImages?: boolean; contextWindow?: number; maxTokens?: number; effortLevels?: readonly string[] } = {}): Record<string, unknown> {
+  const effort = opts.effortLevels ?? ["low", "medium", "high"];
+  const map: Record<string, string | null> = { off: null, minimal: null, low: null, medium: null, high: null, xhigh: null, max: null };
+  for (const level of effort) map[level] = level;
+  return {
+    id,
+    name: opts.name ?? id,
+    api: "mistral-vibe",
+    provider: PROVIDER_ID,
+    baseUrl: "pi-mistral-vibe-tether",
+    reasoning: effort.length > 0,
+    thinkingLevelMap: map,
+    input: opts.supportsImages === false ? ["text"] : ["text", "image"],
+    contextWindow: opts.contextWindow ?? 384_000,
+    maxTokens: opts.maxTokens ?? 262_144,
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  };
+}
+
+function deepSeekSpec(): VibeModelSpec {
+  return {
+    id: "deepseek-v4-1-flash-1017",
+    name: "DeepSeek V4.1 Flash",
+    rawContextWindow: 1_048_576,
+    vibeAutoCompactThreshold: 400_000,
+    contextWindow: 384_000,
+    maxTokens: 262_144,
+    supportsImages: true,
+    effortLevels: ["off", "low", "high", "max"],
+    effortLevelsKnown: true,
+    cost: { input: 0.3, output: 1.2, cacheRead: 0.007, cacheWrite: 0.007 },
+    costKnown: true,
+  };
+}
+
+function seedAgentModels(models: unknown[]): void {
+  const agentDir = process.env.PI_CODING_AGENT_DIR!;
+  mkdirSync(agentDir, { recursive: true });
+  const etag = serializeVibeScope({
+    endpoint: "https://api.mistral.ai/v1",
+    accountId: "acct-default",
+    workspaceId: "ws-default",
+    organizationId: "org-default",
+  });
+  writeFileSync(join(agentDir, "models-store.json"), JSON.stringify({ [PROVIDER_ID]: { models, checkedAt: Date.now(), etag } }));
+}
+function e2eDefaultEtag(): string {
+  return serializeVibeScope({
+    endpoint: "https://api.mistral.ai/v1",
+    accountId: "acct-default",
+    workspaceId: "ws-default",
+    organizationId: "org-default",
+  });
+}
+
+function appServerScript(opts: { logPath: string; signedIn: boolean; models: unknown[] }): string {
+  const apiBase = "https://api.mistral.ai/v1";
+  const identity = { id: "acct-default", workspace: { id: "ws-default", name: "Workspace ws-default" }, organization: { id: "org-default", name: "Organization org-default" } };
+  return `#!/usr/bin/env node
+const fs = require("node:fs");
+const { createInterface } = require("node:readline");
+const logPath = ${JSON.stringify(opts.logPath)};
+const signedIn = ${opts.signedIn ? "true" : "false"};
+const apiBase = ${JSON.stringify(apiBase)};
+const identity = ${JSON.stringify(identity)};
+const models = ${JSON.stringify(opts.models)};
+function log(entry){ try{ fs.appendFileSync(logPath, JSON.stringify(entry)+"\\n"); }catch{} }
+function send(obj){ log({dir:"out", msg:obj}); try{ process.stdout.write(JSON.stringify(obj)+"\\n"); }catch{} }
+const rl = createInterface({ input: process.stdin });
+rl.on("line", (line)=>{
+  let msg; try{ msg=JSON.parse(line);}catch{ return; }
+  log({dir:"in", msg});
+  if(!msg.method) return;
+  if(msg.id===undefined||msg.id===null) return;
+  const id=msg.id;
+  if(msg.method==="initialize"){ send({jsonrpc:"2.0", id, result:{ protocolVersion:1, capabilities:{}, serverInfo:{name:"vibe-app-server", version:"3.1.5"} }}); }
+  else if(msg.method==="setup/status"){ if(signedIn) send({jsonrpc:"2.0", id, result:{ provider:{name:"mistral", apiBase}, hasApiKey:true, activeCredentialSource:"env", mistralActiveCredentialSource:"env" }}); else send({jsonrpc:"2.0", id, result:{ provider:{name:"mistral", apiBase}, hasApiKey:false, activeCredentialSource:null, mistralActiveCredentialSource:null }}); }
+  else if(msg.method==="session/start"){ send({jsonrpc:"2.0", id, result:{ state:{ session:{ id:"sess-default" } } }}); }
+  else if(msg.method==="identity/read"){ send({jsonrpc:"2.0", id, result:{ identity }}); }
+  else if(msg.method==="config/read"){ send({jsonrpc:"2.0", id, result:{ config: { models } }}); }
+  else { send({jsonrpc:"2.0", id, error:{code:-32601, message:"unsupported "+msg.method}}); }
+});
+process.on("SIGTERM", ()=>process.exit(0));
+`;
+}
+
+function installFakeAppServer(script: string): string {
+  const dir = freshDir("t-fake-app-");
+  const bin = join(dir, "vibe-app-server");
+  writeFileSync(bin, script);
+  chmodSync(bin, 0o755);
+  process.env["PI_MISTRAL_VIBE_TETHER_APP_SERVER"] = bin;
+  return bin;
+}
+
+function appModel(alias: string, displayName: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    alias,
+    displayName,
+    maxContextLength: 1_048_576,
+    autoCompactThreshold: 400_000,
+    supportsImages: true,
+    thinkingLevels: ["low", "medium", "high"],
+    requires: null,
+    source: "catalog",
+    ...overrides,
+  };
+}
+
 describe("Pass 8A startup: non-Mistral Pi never waits on Vibe", () => {
-  it("registers cached/fallback models immediately without spawning vibe-acp", async () => {
+  it("registers stored models immediately without spawning vibe-acp or vibe-app-server", async () => {
+    seedAgentModels([
+      piModelFor("mistral-large-4-0", { name: "Mistral Large 4.0", effortLevels: ["low", "medium", "high"] }),
+      piModelFor("mistral-medium-latest", { name: "Mistral Medium Latest", effortLevels: ["off", "high"] }),
+    ]);
     const dir = freshDir("t-stall-" );
     const bin = join(dir, "vibe-acp");
     const marker = join(dir, "spawned.txt");
@@ -1150,25 +1310,42 @@ describe("Pass 8A startup: non-Mistral Pi never waits on Vibe", () => {
     );
     chmodSync(bin, 0o755);
     process.env.PI_MISTRAL_VIBE_TETHER_CLI = bin;
+    const appDir = freshDir("t-stall-app-");
+    const appMarker = join(appDir, "spawned.txt");
+    const appBin = join(appDir, "vibe-app-server");
+    writeFileSync(
+      appBin,
+      `#!/usr/bin/env node\nconst fs=require("node:fs"); fs.writeFileSync(${JSON.stringify(appMarker)},"spawned"); process.on("SIGTERM",()=>process.exit(0)); process.stdin.resume(); setInterval(()=>{},1000);\n`,
+    );
+    chmodSync(appBin, 0o755);
+    process.env["PI_MISTRAL_VIBE_TETHER_APP_SERVER"] = appBin;
     const { pi, providers } = fakePi();
     await extensionDefault(pi as any);
     expect(providers).toHaveLength(1);
     expect(providers[0].id).toBe("mistral-vibe");
-    expect(providers[0].config.baseUrl).toBe("pi-mistral-vibe-tether");
-    expect(providers[0].config.apiKey).toBe("unused");
-    expect(providers[0].config.api).toBe("mistral-vibe");
-    expect(providers[0].config.models.map((m: any) => m.id)).toContain("mistral-large-4-0");
+    expect(providers[0].config.id).toBe("mistral-vibe");
+    expect(providers[0].config.getModels().map((m: any) => m.id)).toContain("mistral-large-4-0");
+    expect(providers[0].config.getModels().map((m: any) => m.id)).toContain("mistral-medium-latest");
     expect(typeof providers[0].config.refreshModels).toBe("function");
     expect(typeof providers[0].config.streamSimple).toBe("function");
     expect(existsSync(marker)).toBe(false);
-    const models = await providers[0].config.refreshModels({ allowNetwork: false });
-    expect(models.map((m: any) => m.id)).toContain("mistral-large-4-0");
+    expect(existsSync(appMarker)).toBe(false);
+    await providers[0].config.refreshModels({
+      signal: new AbortController().signal,
+      stored: undefined,
+      allowNetwork: false,
+      force: false,
+      publish: async () => true,
+    });
+    expect(providers[0].config.getModels().map((m: any) => m.id)).toContain("mistral-large-4-0");
     expect(existsSync(marker)).toBe(false);
+    expect(existsSync(appMarker)).toBe(false);
     await new Promise((r) => setTimeout(r, 50));
     expect(existsSync(marker)).toBe(false);
+    expect(existsSync(appMarker)).toBe(false);
   }, 30_000);
 
-  it("registers even when CLI is missing without console.error, and refresh probes only with network allowed", async () => {
+  it("registers even when CLI is missing without console.error, and offline refresh does not probe", async () => {
     process.env.PI_MISTRAL_VIBE_TETHER_CLI = "/nonexistent/vibe-acp";
     takeStartupNotices();
     const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -1182,13 +1359,65 @@ describe("Pass 8A startup: non-Mistral Pi never waits on Vibe", () => {
     } finally {
       errSpy.mockRestore();
     }
-    writeHostLogin();
+    seedAgentModels([
+      piModelFor("mistral-large-4-0", { name: "Mistral Large 4.0", effortLevels: ["low", "medium", "high"] }),
+    ]);
     const fake = installFakeAcp("chat");
     const { pi, providers } = fakePi();
     await extensionDefault(pi as any);
-    const refreshed = await providers[0].config.refreshModels({ allowNetwork: true });
-    expect(refreshed.map((m: any) => m.id)).toContain("mistral-large-4-0");
-    expect(readFakeLog(fake.log).length).toBeGreaterThan(0);
+    expect(providers[0].config.getModels().map((m: any) => m.id)).toContain("mistral-large-4-0");
+    await providers[0].config.refreshModels({
+      signal: new AbortController().signal,
+      stored: undefined,
+      allowNetwork: false,
+      force: false,
+      publish: async () => true,
+    });
+    expect(providers[0].config.getModels().map((m: any) => m.id)).toContain("mistral-large-4-0");
+    expect(readFakeLog(fake.log).length).toBe(0);
+  }, 30_000);
+});
+
+describe("Option B catalog restore and refresh", () => {
+  it("restores DeepSeek from the model store and streams max, and background refresh without shrinking", async () => {
+    const store = new InMemoryModelsStore();
+    await store.write(PROVIDER_ID, {
+      models: [
+        piModelFor("deepseek-v4-1-flash-1017", { name: "DeepSeek V4.1 Flash", effortLevels: ["off", "low", "high", "max"] }),
+        piModelFor("mistral-large-4-0", { name: "Mistral Large 4.0", effortLevels: ["low", "medium", "high"] }),
+      ] as any,
+      checkedAt: Date.now(),
+      etag: e2eDefaultEtag(),
+    });
+    const models = createModels({ modelsStore: store });
+    const provider = createVibeProvider();
+    models.setProvider(provider);
+    await models.refresh({ allowNetwork: false });
+    expect(provider.getModels().map((m: any) => m.id)).toContain("deepseek-v4-1-flash-1017");
+    expect(modelSpecFor("deepseek-v4-1-flash-1017")?.effortLevels).toEqual(["off", "low", "high", "max"]);
+    writeHostLogin();
+    const fake = installFakeAcp("deepseek-max");
+    const h = harness();
+    const deepseekModel: any = { ...MODEL, id: "deepseek-v4-1-flash-1017" };
+    const msg: any = await runTurn(
+      deepseekModel,
+      { systemPrompt: "sys", messages: [{ role: "user", content: "reason hard", timestamp: Date.now() }], tools: [] },
+      { sessionId: "e2e-optionb-deepseek-max", notify: h.notify, recordDisclosure: h.recordDisclosure, reasoning: "max" },
+    );
+    expect(msg.stopReason).toBe("stop");
+    expect(readFakeLog(fake.log).some((e) => e.dir === "set_config_option" && e.configId === "thinking" && e.value === "max")).toBe(true);
+    const dir = freshDir("t-optionb-app-");
+    const logPath = join(dir, "frames.jsonl");
+    writeFileSync(logPath, "");
+    installFakeAppServer(appServerScript({
+      logPath,
+      signedIn: true,
+      models: [appModel("mistral-large-4-0", "Mistral Large 4.0", { thinkingLevels: ["low", "medium", "high"] })],
+    }));
+    await models.refresh({ allowNetwork: true });
+    expect([...provider.getModels().map((m: any) => m.id)].sort()).toEqual(["deepseek-v4-1-flash-1017", "mistral-large-4-0"].sort());
+    const stored = await store.read(PROVIDER_ID);
+    expect([...(stored?.models ?? []).map((m: any) => m.id)].sort()).toEqual(["deepseek-v4-1-flash-1017", "mistral-large-4-0"].sort());
   }, 30_000);
 });
 
@@ -2028,6 +2257,7 @@ describe("screen rule: extension integration", () => {
   }
 
   it("hasUI true: fresh and tool turns produce zero ui.notify/warn while appending log disclosures", async () => {
+    seedAgentModels([piModelFor("mistral-large-4-0", { name: "Mistral Large 4.0", effortLevels: ["low", "medium", "high"] })]);
     writeHostLogin();
     installFakeAcp("chat");
     takeStartupNotices();
@@ -2056,6 +2286,7 @@ describe("screen rule: extension integration", () => {
   }, 30_000);
 
   it("hasUI false: fresh and tool turns produce zero warn while appending log disclosures", async () => {
+    seedAgentModels([piModelFor("mistral-large-4-0", { name: "Mistral Large 4.0", effortLevels: ["low", "medium", "high"] })]);
     writeHostLogin();
     installFakeAcp("chat");
     takeStartupNotices();
@@ -2360,28 +2591,19 @@ describe('round3 independent boundary checks', () => {
   }, 30_000);
 });
 
-describe("cold session catalog refresh on model selection", () => {
-  it("keeps the full catalog after selecting a remote model and accepts high reasoning on the next turn", async () => {
+describe("stored catalog restore on model selection", () => {
+  it("keeps the full catalog after selecting a stored remote model and accepts high reasoning on the next turn", async () => {
+    seedAgentModels([
+      piModelFor("deepseek-v4-1-flash-1017", { name: "DeepSeek V4.1 Flash", effortLevels: ["off", "low", "high"] }),
+      piModelFor("mistral-large-4-0", { name: "Mistral Large 4.0", effortLevels: ["low", "medium", "high"] }),
+      piModelFor("mistral-medium-latest", { name: "Mistral Medium Latest", effortLevels: ["off", "high"] }),
+    ]);
     writeHostLogin();
     const fake = installFakeAcp("chat");
+    const { pi, providers } = fakePi();
+    await extensionDefault(pi as any);
+    expect(providers[0].config.getModels().map((m: any) => m.id)).toContain("deepseek-v4-1-flash-1017");
     const h = harness();
-    const rich = parseVibeCatalogCache({
-      hash1: {
-        stored_at_timestamp: 1_700_000_000,
-        payload: {
-          models: [
-            { id: "deepseek-v4-1-flash-1017", label: "DeepSeek V4.1 Flash", max_context_length: 262_144, parameters: { reasoning: ["low"], auto_compact_threshold: null }, capabilities: { vision: false }, requires: null },
-            { id: "mistral-large-4-0", label: "Mistral Large 4.0", max_context_length: 1_048_576, parameters: { reasoning: ["low"], auto_compact_threshold: 400_000 }, capabilities: { vision: true }, requires: null },
-            { id: "mistral-medium-latest", label: "Mistral Medium Latest", max_context_length: 262_144, parameters: { reasoning: ["low"], auto_compact_threshold: null }, capabilities: { vision: true }, requires: null },
-            { id: "mistral-medium-3.5", label: "Mistral Medium 3.5", max_context_length: 262_144, parameters: { reasoning: ["low"], auto_compact_threshold: null }, capabilities: { vision: false }, requires: null },
-            { id: "zai-glm-5-3", label: "GLM 5.3", max_context_length: 262_144, parameters: { reasoning: ["low"], auto_compact_threshold: null }, capabilities: { vision: false }, requires: null },
-            { id: "zai-glm-5-3-flash", label: "GLM 5.3 Flash", max_context_length: 262_144, parameters: { reasoning: ["low"], auto_compact_threshold: null }, capabilities: { vision: false }, requires: null },
-          ],
-        },
-      },
-    });
-    expect(rich).toHaveLength(6);
-    setVibeCatalog(rich);
     const deepseekModel: any = { ...MODEL, id: "deepseek-v4-1-flash-1017" };
     const sessionId = "e2e-catalog-refresh";
     const firstUser: any = { role: "user", content: "hello from the remote model", timestamp: Date.now() };
@@ -2437,33 +2659,254 @@ describe("first turn with consecutive user messages", () => {
   }, 30_000);
 });
 
-describe("cold refresh does not evict known models", () => {
-  it("does not evict known model ids when an explicit refresh uses cold session/new options", async () => {
+describe("background refresh does not shrink the stored catalog", () => {
+  it("does not evict known ids on a smaller complete background answer and persists only on forced refresh", async () => {
+    const store = new InMemoryModelsStore();
+    await store.write(PROVIDER_ID, {
+      models: [
+        piModelFor("deepseek-v4-1-flash-1017", { name: "DeepSeek V4.1 Flash", effortLevels: ["off", "low", "high", "max"] }),
+        piModelFor("mistral-large-4-0", { name: "Mistral Large 4.0", effortLevels: ["low", "medium", "high"] }),
+      ] as any,
+      checkedAt: Date.now(),
+      etag: e2eDefaultEtag(),
+    });
+    const models = createModels({ modelsStore: store });
+    const provider = createVibeProvider();
+    models.setProvider(provider);
+    await models.refresh({ allowNetwork: false });
+    expect([...provider.getModels().map((m: any) => m.id)].sort()).toEqual(["deepseek-v4-1-flash-1017", "mistral-large-4-0"].sort());
+    const dir = freshDir("t-optionb-shrink-");
+    const logPath = join(dir, "frames.jsonl");
+    writeFileSync(logPath, "");
+    installFakeAppServer(appServerScript({
+      logPath,
+      signedIn: true,
+      models: [appModel("mistral-large-4-0", "Mistral Large 4.0", { thinkingLevels: ["low", "medium", "high"] })],
+    }));
+    await models.refresh({ allowNetwork: true });
+    expect([...provider.getModels().map((m: any) => m.id)].sort()).toEqual(["deepseek-v4-1-flash-1017", "mistral-large-4-0"].sort());
+    const stored = await store.read(PROVIDER_ID);
+    expect([...(stored?.models ?? []).map((m: any) => m.id)].sort()).toEqual(["deepseek-v4-1-flash-1017", "mistral-large-4-0"].sort());
+  }, 30_000);
+});
+
+describe("stored catalog reasoning levels", () => {
+  it("streams deepseek with reasoning max after restoring from the model store", async () => {
+    seedAgentModels([
+      piModelFor("deepseek-v4-1-flash-1017", { name: "DeepSeek V4.1 Flash", effortLevels: ["off", "low", "high", "max"] }),
+      piModelFor("mistral-large-4-0", { name: "Mistral Large 4.0", effortLevels: ["low", "medium", "high"] }),
+      piModelFor("mistral-medium-latest", { name: "Mistral Medium Latest", effortLevels: ["off", "high"] }),
+    ]);
     writeHostLogin();
-    const fake = installFakeAcp("chat");
     const { pi, providers } = fakePi();
     await extensionDefault(pi as any);
+    expect(providers[0].config.getModels().map((m: any) => m.id)).toContain("deepseek-v4-1-flash-1017");
+    expect(modelSpecFor("deepseek-v4-1-flash-1017")?.effortLevels).toEqual(["off", "low", "high", "max"]);
+    const fake = installFakeAcp("deepseek-max");
     const h = harness();
-    const remote: any = { ...MODEL, id: "deepseek-v4-1-flash-1017" };
-    const learned: any = await runTurn(
-      remote,
-      { systemPrompt: "sys", messages: [{ role: "user", content: "hello", timestamp: Date.now() }], tools: [] },
-      { sessionId: "e2e-cold-refresh", notify: h.notify, recordDisclosure: h.recordDisclosure },
+    const deepseekModel: any = { ...MODEL, id: "deepseek-v4-1-flash-1017" };
+    const msg: any = await runTurn(
+      deepseekModel,
+      { systemPrompt: "sys", messages: [{ role: "user", content: "reason hard", timestamp: Date.now() }], tools: [] },
+      { sessionId: "e2e-deepseek-max", notify: h.notify, recordDisclosure: h.recordDisclosure, reasoning: "max" },
     );
-    expect(learned.stopReason).toBe("stop");
-    expect(vibeCatalog().map((spec) => spec.id)).toContain("deepseek-v4-1-flash-1017");
-    const before = readFakeLog(fake.log).length;
-    const refreshed = await providers[0].config.refreshModels({
-      allowNetwork: true,
-      signal: new AbortController().signal,
-    });
-    const wireFrames = readFakeLog(fake.log)
-      .slice(before)
-      .filter((entry: any) => entry.dir === "in")
-      .map((entry: any) => entry.msg?.method);
-    expect(wireFrames).toEqual(["initialize", "session/new"]);
-    expect(refreshed.map((m: any) => m.id)).toContain("deepseek-v4-1-flash-1017");
-    expect(readCachedCatalogWithAuthority()?.authority).toBe("partial");
-    expect(readCachedCatalogWithAuthority()?.models.map((spec) => spec.id)).toContain("deepseek-v4-1-flash-1017");
+    expect(msg.stopReason).toBe("stop");
+    expect(msg.errorMessage).toBeUndefined();
+    const entries = readFakeLog(fake.log);
+    expect(entries.some((e) => e.dir === "set_config_option" && e.configId === "thinking" && e.value === "max")).toBe(true);
+  }, 30_000);
+
+  it("refuses thinking for an unknown model with a catalog-refresh message, not fixed by vibe", async () => {
+    writeHostLogin();
+    setVibeCatalog(FIXTURES);
+    for (const reasoning of ["max", "high"]) {
+      const unknownModel: any = { ...MODEL, id: "not-a-cataloged-model" };
+      const msg: any = await runTurn(
+        unknownModel,
+        { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] },
+        { sessionId: `e2e-unknown-${reasoning}`, notify: () => {}, recordDisclosure: () => {}, reasoning },
+      );
+      expect(msg.stopReason).toBe("error");
+      expect(msg.errorMessage).toContain("not-a-cataloged-model");
+      expect(msg.errorMessage).toContain("is not in the");
+      expect(msg.errorMessage).toContain("catalog");
+      expect(msg.errorMessage).toContain("/vibe-login");
+      expect(msg.errorMessage).toContain("restart Pi");
+      expect(msg.errorMessage).not.toContain("fixed by vibe");
+    }
+  }, 30_000);
+
+  it("still refuses thinking for a cataloged fixed-level model with fixed by vibe", async () => {
+    writeHostLogin();
+    const fixedSpec: any = {
+      id: "fixed-thinking-model",
+      name: "Fixed Thinking Model",
+      rawContextWindow: 262_144,
+      vibeAutoCompactThreshold: 202_144,
+      contextWindow: 186_144,
+      maxTokens: 262_144,
+      supportsImages: false,
+      effortLevels: [],
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      costKnown: false,
+    };
+    setVibeCatalog([fixedSpec]);
+    const fixedModel: any = { ...MODEL, id: "fixed-thinking-model" };
+    const msg: any = await runTurn(
+      fixedModel,
+      { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] },
+      { sessionId: "e2e-fixed-thinking", notify: () => {}, recordDisclosure: () => {}, reasoning: "high" },
+    );
+    expect(msg.stopReason).toBe("error");
+    expect(msg.errorMessage).toContain("fixed by vibe");
+  }, 30_000);
+});
+
+describe("explicit off and thinking clamp disclosure", () => {
+  function fakePiWithThinking(getThinkingLevel: () => string) {
+    const handlers = new Map<string, any[]>();
+    const providers: any[] = [];
+    const commands: any[] = [];
+    const appended: Array<{ entryType: string; data: any }> = [];
+    const pi: any = {
+      getThinkingLevel,
+      on: (event: string, handler: any) => {
+        if (!handlers.has(event)) handlers.set(event, []);
+        handlers.get(event)!.push(handler);
+      },
+      registerProvider: (...args: any[]) => {
+        const a = args[0];
+        if (typeof a === "object") providers.push({ id: a.id, provider: a, config: a });
+        else providers.push({ id: a, config: args[1] });
+      },
+      registerCommand: (name: string, def: any) => commands.push({ name, def }),
+      registerEntryRenderer: () => {},
+      appendEntry: (entryType: string, data: any) => appended.push({ entryType, data }),
+    };
+    return { pi, providers, commands, handlers, appended };
+  }
+
+  function deepseekSpec() {
+    return {
+      id: "deepseek-v4-1-flash-1017",
+      name: "DeepSeek V4.1 Flash",
+      rawContextWindow: 1_048_576,
+      vibeAutoCompactThreshold: 400_000,
+      contextWindow: 384_000,
+      maxTokens: 262_144,
+      supportsImages: true,
+      effortLevels: ["off", "low", "high", "max"] as const,
+      effortLevelsKnown: true,
+      cost: { input: 0.3, output: 1.2, cacheRead: 0.007, cacheWrite: 0.007 },
+      costKnown: true,
+    } as any;
+  }
+
+  it("sends explicit off through the extension streamFn when Pi reports off", async () => {
+    seedAgentModels([piModelFor("deepseek-v4-1-flash-1017", { name: "DeepSeek V4.1 Flash", effortLevels: ["off", "low", "high", "max"] })]);
+    writeHostLogin();
+    setVibeCatalog([deepseekSpec()]);
+    const fake = installFakeAcp("chat");
+    const { pi, providers } = fakePiWithThinking(() => "off");
+    await extensionDefault(pi as any);
+    // Extension load overwrites the catalog from disk (empty here); restore the deepseek spec.
+    setVibeCatalog([deepseekSpec()]);
+    const streamFn = providers[0].config.streamSimple as any;
+    const deepseekModel: any = { ...MODEL, id: "deepseek-v4-1-flash-1017" };
+    const stream: any = streamFn(deepseekModel, { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] }, { sessionId: "explicit-off-session" });
+    const msg: any = await stream.result();
+    expect(msg.stopReason).toBe("stop");
+    const entries = readFakeLog(fake.log);
+    expect(entries.some((e) => e.dir === "set_config_option" && e.configId === "thinking" && e.value === "off")).toBe(true);
+  }, 30_000);
+
+  it("discloses a clamped thinking level once per session and proceeds with max", async () => {
+    writeHostLogin();
+    setVibeCatalog([deepseekSpec()]);
+    const fake = installFakeAcp("deepseek-max");
+    const h = harness();
+    const deepseekModel: any = { ...MODEL, id: "deepseek-v4-1-flash-1017" };
+    const opts: any = { sessionId: "clamp-session-e2e", notify: h.notify, recordDisclosure: h.recordDisclosure, reasoning: "max", requestedThinkingLevel: "xhigh" };
+    const msg1: any = await runTurn(deepseekModel, { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] }, opts);
+    expect(msg1.stopReason).toBe("stop");
+    expect(h.ledger.some((e) => e.key === "vibe-thinking-clamped:deepseek-v4-1-flash-1017" && (e as any).surface === "screen")).toBe(true);
+    expect(h.notified).toHaveLength(1);
+    expect(h.notified[0]).toContain("xhigh");
+    expect(h.notified[0]).toContain("max");
+    const msg2: any = await runTurn(deepseekModel, { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }, msg1, { role: "user", content: "again", timestamp: Date.now() }], tools: [] }, opts);
+    // Warm reuse may keep the same session; the clamp was already notified once.
+    expect(msg2.stopReason).toBe("stop");
+    expect(h.notified).toHaveLength(1);
+    expect(h.ledger.filter((e) => e.key === "vibe-thinking-clamped:deepseek-v4-1-flash-1017").length).toBeGreaterThanOrEqual(1);
+    const entries = readFakeLog(fake.log);
+    expect(entries.some((e) => e.dir === "set_config_option" && e.configId === "thinking" && e.value === "max")).toBe(true);
+  }, 30_000);
+
+  it("refuses a clamped thinking level in strict mode before spawning vibe-acp", async () => {
+    writeHostLogin();
+    setVibeCatalog([deepseekSpec()]);
+    const fake = installFakeAcp("deepseek-max");
+    const h = harness();
+    const deepseekModel: any = { ...MODEL, id: "deepseek-v4-1-flash-1017" };
+    process.env[STRICT_ENV] = "1";
+    const msg: any = await runTurn(deepseekModel, { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] }, { sessionId: "clamp-strict-e2e", notify: h.notify, recordDisclosure: h.recordDisclosure, reasoning: "max", requestedThinkingLevel: "xhigh" });
+    expect(msg.stopReason).toBe("error");
+    expect(msg.errorMessage).toContain("xhigh");
+    expect(msg.errorMessage).toContain("off");
+    expect(msg.errorMessage).toContain("low");
+    expect(msg.errorMessage).toContain("high");
+    expect(msg.errorMessage).toContain("max");
+    expect(readFakeLog(fake.log)).toEqual([]);
+    expect(h.ledger.some((e) => e.key === "vibe-thinking-clamped:deepseek-v4-1-flash-1017")).toBe(true);
+    delete process.env[STRICT_ENV];
+  }, 30_000);
+
+  it("refuses explicit reasoning on an unverified model without claiming fixed by vibe", async () => {
+    writeHostLogin();
+    const unverified: any = { ...deepseekSpec(), effortLevels: [], effortLevelsKnown: false };
+    setVibeCatalog([unverified]);
+    installFakeAcp("chat");
+    const h = harness();
+    const deepseekModel: any = { ...MODEL, id: "deepseek-v4-1-flash-1017" };
+    const msg: any = await runTurn(deepseekModel, { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] }, { sessionId: "unverified-e2e", notify: h.notify, recordDisclosure: h.recordDisclosure, reasoning: "high" });
+    expect(msg.stopReason).toBe("error");
+    expect(msg.errorMessage).toContain("thinking levels have not been observed yet");
+    expect(msg.errorMessage).not.toContain("fixed by vibe");
+  }, 30_000);
+
+  it("extension streamFn with an unknown model and Pi off does not throw TypeError", async () => {
+    writeHostLogin();
+    const fake = installFakeAcp("chat");
+    const { pi, providers } = fakePiWithThinking(() => "off");
+    await extensionDefault(pi as any);
+    // Extension load replaces the catalog from disk (empty here); keep it free of the unknown id.
+    setVibeCatalog([...FIXTURES]);
+    expect(modelSpecFor("not-a-known-model-xyz")).toBeUndefined();
+    const streamFn = providers[0].config.streamSimple as any;
+    const unknownModel: any = { ...MODEL, id: "not-a-known-model-xyz" };
+    let stream: any;
+    expect(() => {
+      stream = streamFn(unknownModel, { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] }, { sessionId: "unknown-off-session" });
+    }).not.toThrow(TypeError);
+    const msg: any = await stream.result();
+    expect(msg.errorMessage ?? "").not.toContain("includes");
+    expect(msg.errorMessage ?? "").not.toMatch(/TypeError/);
+    expect(["stop", "error"].includes(msg.stopReason)).toBe(true);
+    // Reaching the fake only proves the null dereference is gone; a clean error is also acceptable.
+    void fake;
+  }, 30_000);
+
+  it("refuses an unverified model with only a requested max level before spawning", async () => {
+    writeHostLogin();
+    const unverified: any = { ...deepseekSpec(), effortLevels: [], effortLevelsKnown: false };
+    setVibeCatalog([unverified]);
+    const fake = installFakeAcp("chat");
+    const h = harness();
+    const deepseekModel: any = { ...MODEL, id: "deepseek-v4-1-flash-1017" };
+    const msg: any = await runTurn(deepseekModel, { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] }, { sessionId: "unverified-requested-max", notify: h.notify, recordDisclosure: h.recordDisclosure, requestedThinkingLevel: "max" });
+    expect(msg.stopReason).toBe("error");
+    expect(msg.errorMessage).toContain("thinking levels have not been observed yet");
+    expect(msg.errorMessage).not.toContain("fixed by vibe");
+    expect(readFakeLog(fake.log)).toEqual([]);
   }, 30_000);
 });

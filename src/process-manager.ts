@@ -9,11 +9,68 @@
 
 import spawn from "cross-spawn";
 import { accessSync, constants, realpathSync, statSync } from "node:fs";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import type { ChildProcess } from "node:child_process";
 
 /** Executable override for tests and isolated installs. */
 export const CLI_ENV = "PI_MISTRAL_VIBE_TETHER_CLI";
+
+/** Executable override for the `vibe-app-server` catalog probe. */
+export const APP_SERVER_ENV = "PI_MISTRAL_VIBE_TETHER_APP_SERVER";
+
+/** Whether `candidate` is an executable regular file. */
+function isExecutableFile(candidate: string): boolean {
+  try {
+    accessSync(candidate, constants.X_OK);
+    return statSync(candidate).isFile();
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Resolve the `vibe-app-server` executable: an explicit
+ * `PI_MISTRAL_VIBE_TETHER_APP_SERVER` override first (validated, throws when
+ * set but invalid), then the sibling of `resolveCli(env)` (so a custom CLI
+ * location always wins and is never shadowed by a PATH app-server), then —
+ * only when no CLI override is set — `vibe-app-server` from `PATH`.
+ * Returns `undefined` when no app-server can be found.
+ */
+export function resolveAppServer(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const override = env[APP_SERVER_ENV];
+  if (override) {
+    accessSync(override, constants.X_OK);
+    if (!statSync(override).isFile()) {
+      throw new Error(`${APP_SERVER_ENV} does not point to a regular file: ${override}`);
+    }
+    return realpathSync(override);
+  }
+  let cli: string | undefined;
+  try {
+    cli = resolveCli(env);
+  } catch {
+    cli = undefined;
+  }
+  const windows = process.platform === "win32";
+  const extensions = windows ? (env.PATHEXT || ".EXE;.CMD;.BAT;.COM").split(";") : [""];
+  if (cli !== undefined) {
+    for (const extension of extensions) {
+      const candidate = join(dirname(cli), `vibe-app-server${extension}`);
+      if (isExecutableFile(candidate)) return realpathSync(candidate);
+    }
+  }
+  if (!env[CLI_ENV]) {
+    const directories = (env[cliPathKey(env)] ?? "").split(windows ? ";" : delimiter);
+    for (const extension of extensions) {
+      for (const rawDirectory of directories) {
+        const directory = /^\".*\"$/.test(rawDirectory) ? rawDirectory.slice(1, -1) : rawDirectory;
+        const candidate = join(directory, `vibe-app-server${extension}`);
+        if (isExecutableFile(candidate)) return realpathSync(candidate);
+      }
+    }
+  }
+  return undefined;
+}
 
 export function cliPathKey(env: NodeJS.ProcessEnv): string {
   if (process.platform !== "win32") return "PATH";
@@ -130,6 +187,29 @@ export function spawnVibeAcp(input: SpawnInput): ChildProcess {
   const proc = spawn(resolveCli(), [], {
     cwd: input.cwd,
     env: cliEnvironment(input.vibeHome, process.env, { nativeSearch: input.nativeSearch, disableMcp: input.disableMcp, disableTools: input.disableTools, disableSessionLogging: input.disableSessionLogging }),
+    stdio: ["pipe", "pipe", "pipe"],
+    signal: input.signal,
+  });
+  registerProcess(proc);
+  if (input.signal) {
+    const onAbort = () => {
+      void forceKillProcess(proc);
+    };
+    input.signal.addEventListener("abort", onAbort, { once: true });
+    proc.once("exit", () => input.signal?.removeEventListener("abort", onAbort));
+  }
+  return proc;
+}
+
+/** One `vibe-app-server` probe process over stdio (catalog discovery only). */
+export function spawnVibeAppServer(input: { cwd: string; vibeHome: string; signal?: AbortSignal }): ChildProcess {
+  const executable = resolveAppServer();
+  if (!executable) {
+    throw new Error(`vibe-app-server not found. Install the official Mistral Vibe CLI or set ${APP_SERVER_ENV}.`);
+  }
+  const proc = spawn(executable, [], {
+    cwd: input.cwd,
+    env: cliEnvironment(input.vibeHome, process.env, { disableMcp: true, disableTools: true, disableSessionLogging: true }),
     stdio: ["pipe", "pipe", "pipe"],
     signal: input.signal,
   });

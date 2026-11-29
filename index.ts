@@ -10,8 +10,8 @@
 import { registerApiDispatch } from "pi-tether-core/register";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { streamViaAcp } from "./src/provider.js";
-import { setVibeCatalog, vibeModels } from "./src/catalog.js";
-import { adoptCatalogModels, cachedOrFallbackCatalog, probeStartup } from "./src/model-discovery.js";
+import { modelSpecFor, parseCliRequestedThinking, vibeCatalog } from "./src/catalog.js";
+import { createVibeProvider, getActiveCatalogScope, queryVibeCatalog } from "./src/model-discovery.js";
 import { cliStatusLine, formatLoginAccountSummary, recordStatus } from "./src/cli-status.js";
 import { LOGIN_WIDGET_KEY, runVibeLogin } from "./src/vibe-login.js";
 import { addStartupNotice, takeStartupNotices } from "./src/startup-notices.js";
@@ -64,6 +64,17 @@ export default function (pi: ExtensionAPI) {
   let activeStatusAbort: AbortController | undefined;
   let activeLoginAbort: AbortController | undefined;
   let activeNativeSurface: NativeSearchSurface | undefined;
+  let activeModelRegistry: { refresh?: (opts: any) => Promise<any> } | undefined;
+  const triggerScopeRefresh = async (signal?: AbortSignal) => {
+    const refresh = activeModelRegistry?.refresh;
+    if (typeof refresh === "function") {
+      try {
+        await refresh.call(activeModelRegistry, { providers: [PROVIDER_ID], allowNetwork: true, ...(signal ? { signal } : {}) });
+      } catch {}
+    }
+  };
+  // The thinking level Pi was started with; a fresh selection in Pi replaces it.
+  let cliRequestedThinking: string | undefined = parseCliRequestedThinking(process.argv.slice(2));
   const nativeAnnouncedSessions = new Set<string>();
 
   if (nativeSearchEnabled() && !strictTransport()) {
@@ -81,6 +92,7 @@ export default function (pi: ExtensionAPI) {
   }
 
   pi.on("session_start", (_event, ctx) => {
+    activeModelRegistry = (ctx as any)?.modelRegistry;
     activeStatusAbort?.abort();
     activeLoginAbort?.abort();
     notify = (message) => notifyPi(ctx, message);
@@ -138,11 +150,9 @@ export default function (pi: ExtensionAPI) {
     }
   });
 
-  // Non-Mistral Pi startup must never wait on Vibe: load cached/fallback
-  // models synchronously, register immediately without spawning vibe-acp.
-  const initial = cachedOrFallbackCatalog();
-  setVibeCatalog(initial.models);
-
+  // Non-Mistral Pi startup must never wait on Vibe: seed the provider
+  // synchronously from Pi's persisted model store and register it
+  // immediately without spawning anything.
   try {
     const binary = validateCliPresence();
     recordStatus({ binary });
@@ -158,12 +168,28 @@ export default function (pi: ExtensionAPI) {
     options?: Parameters<typeof streamViaAcp>[2],
   ) => {
     for (const message of takeStartupNotices()) notify(message);
+    const isActiveSession =
+      options?.sessionId !== undefined &&
+      (activePiSessionId === undefined || options.sessionId === activePiSessionId);
+    const spec = modelSpecFor(model.id);
+    const passOff =
+      isActiveSession &&
+      options?.reasoning === undefined &&
+      (pi as any).getThinkingLevel?.() === "off" &&
+      spec !== undefined &&
+      spec.effortLevelsKnown !== false &&
+      (spec.effortLevels as readonly string[]).includes("off");
     return streamViaAcp(model, context, {
       ...options,
+      ...(passOff ? { reasoning: "off" as any } : {}),
+      requestedThinkingLevel: isActiveSession ? cliRequestedThinking : undefined,
       notify,
       recordDisclosure,
       reportingSessionId: options?.sessionId ?? activePiSessionId,
       nativeSearch: activeNativeSurface,
+      verifyScope: true,
+      expectedScope: getActiveCatalogScope(),
+      onScopeMismatch: triggerScopeRefresh,
     });
   };
 
@@ -171,21 +197,9 @@ export default function (pi: ExtensionAPI) {
   // registries; print mode and nested agent loops take the second one.
   registerApiDispatch(PROVIDER_ID, streamFn);
 
-  pi.registerProvider(PROVIDER_ID, {
-    baseUrl: "pi-mistral-vibe-tether",
-    apiKey: "unused",
-    api: PROVIDER_ID as any,
-    models: vibeModels({ images: true }),
-    streamSimple: streamFn as any,
-    async refreshModels(context: any) {
-      if (!context?.allowNetwork) return vibeModels({ images: true });
-      const probed = await probeStartup(true, { signal: context.signal });
-      if (probed.models.length > 0) {
-        adoptCatalogModels(probed.models, { authority: probed.authority });
-      }
-      return vibeModels({ images: probed.image ?? true });
-    },
-  } as any);
+  // The native provider owns the dynamic catalog: it seeds from Pi's
+  // persisted model store and refreshes through vibe-app-server.
+  pi.registerProvider(createVibeProvider({ stream: streamFn, onNotice: (message) => notify(message) }) as any);
 
   // Pi's own overflow recovery needs its recognized prefix.
   (pi.on as any)("message_end", (event: any, ctx: any) =>
@@ -201,7 +215,7 @@ export default function (pi: ExtensionAPI) {
   pi.registerCommand("vibe-status", {
     description:
       "Show the Vibe account and budget readout: client version, active model, plan, usage and reset",
-    handler: async (_args, ctx) => {
+    handler: async (args, ctx) => {
       activeStatusAbort?.abort();
       const controller = new AbortController();
       activeStatusAbort = controller;
@@ -212,9 +226,42 @@ export default function (pi: ExtensionAPI) {
         else incomingSignal.addEventListener("abort", forwardAbort, { once: true });
       }
       try {
+        if (args?.trim() === "refresh") {
+          notify = (message) => notifyPi(ctx, message);
+          let result: { aborted?: boolean; errors?: ReadonlyMap<string, Error> } | undefined;
+          try {
+            result = await (ctx as any).modelRegistry?.refresh?.({
+              providers: [PROVIDER_ID],
+              allowNetwork: true,
+              force: true,
+              signal: controller.signal,
+            });
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            ctx.ui.notify(`pi-mistral-vibe-tether: Mistral Vibe catalog refresh failed: ${message}`, "error");
+            return;
+          }
+          if ((result as any)?.aborted) {
+            ctx.ui.notify("pi-mistral-vibe-tether: Mistral Vibe catalog refresh was aborted.", "warning");
+            return;
+          }
+          const failed = (result as any)?.errors as ReadonlyMap<string, Error> | undefined;
+          const error = failed && typeof failed.get === "function" ? failed.get(PROVIDER_ID) : undefined;
+          if (error) {
+            ctx.ui.notify(`pi-mistral-vibe-tether: Mistral Vibe catalog refresh failed: ${error instanceof Error ? error.message : String(error)}`, "error");
+            return;
+          }
+          ctx.ui.notify(`pi-mistral-vibe-tether: Mistral Vibe catalog refreshed (${vibeCatalog().length} models).`, "info");
+          return;
+        }
         await queryVibeAccountStatus({ signal: controller.signal });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
+        if (/login not found|login is not readable/i.test(message)) {
+          const suffix = vibeCatalog().length === 0 ? " No Mistral Vibe models are available until you sign in." : "";
+          ctx.ui.notify(`pi-mistral-vibe-tether: Mistral Vibe is not signed in. Run /vibe-login to sign in.${suffix}`, "error");
+          return;
+        }
         ctx.ui.notify(`pi-mistral-vibe-tether: vibe status unavailable: ${message}`, "error");
         return;
       } finally {
@@ -295,6 +342,29 @@ export default function (pi: ExtensionAPI) {
             report("pi-mistral-vibe-tether: Mistral Vibe sign-in was cancelled.", "warning");
           }
         }
+        if (result.status === "completed" || (result.status === "cancelled" && result.persisted === true)) {
+          // Sign-in succeeded: force the catalog refresh so the just-saved
+          // credential is picked up. A failed refresh reports whether
+          // verified models remain for this account.
+          try {
+            const refreshed = await (ctx as any).modelRegistry?.refresh?.({
+              providers: [PROVIDER_ID],
+              allowNetwork: true,
+              force: true,
+              signal: controller.signal,
+            });
+            const refreshError = (refreshed as any)?.errors as ReadonlyMap<string, Error> | undefined;
+            const failed = refreshError && typeof refreshError.get === "function" ? refreshError.get(PROVIDER_ID) : undefined;
+            if (failed) {
+              const kept = vibeCatalog().length > 0 ? " Existing verified models for this account were kept." : " No Mistral Vibe models are currently available.";
+              report(`pi-mistral-vibe-tether: sign-in succeeded but the Mistral Vibe catalog refresh failed: ${failed instanceof Error ? failed.message : String(failed)}${kept}`, "warning");
+            }
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            const kept = vibeCatalog().length > 0 ? " Existing verified models for this account were kept." : " No Mistral Vibe models are currently available.";
+            report(`pi-mistral-vibe-tether: sign-in succeeded but the Mistral Vibe catalog refresh failed: ${message}${kept}`, "warning");
+          }
+        }
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         report(`pi-mistral-vibe-tether: vibe login failed: ${message}`, "error");
@@ -332,7 +402,11 @@ export default function (pi: ExtensionAPI) {
     activeLoginAbort?.abort();
     await retire(event);
   });
+  pi.on("thinking_level_select", () => {
+    cliRequestedThinking = undefined;
+  });
   pi.on("model_select", async (event: any, ctx: any) => {
+    if (event?.source !== "restore") cliRequestedThinking = undefined;
     await retire(event);
     const provider = event?.model?.provider ?? event?.provider ?? ctx?.model?.provider;
     if (provider === PROVIDER_ID) {

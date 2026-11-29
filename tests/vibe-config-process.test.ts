@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { once } from "node:events";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -214,8 +214,8 @@ describe("CLI resolution", () => {
   it("resolves the override without executing it", () => {
     const bin = fakeCli("t-cli-");
     process.env[CLI_ENV] = bin;
-    expect(resolveCli()).toBe(bin);
-    expect(validateCliPresence()).toBe(bin);
+    expect(resolveCli()).toBe(realpathSync(bin));
+    expect(validateCliPresence()).toBe(realpathSync(bin));
   });
 
   it("finds the executable on PATH", () => {
@@ -224,7 +224,7 @@ describe("CLI resolution", () => {
     const savedPath = process.env.PATH;
     process.env.PATH = `${dirname(bin)}${process.env.PATH ? `:${savedPath}` : ""}`;
     try {
-      expect(resolveCli()).toBe(bin);
+      expect(resolveCli()).toBe(realpathSync(bin));
     } finally {
       process.env.PATH = savedPath;
     }

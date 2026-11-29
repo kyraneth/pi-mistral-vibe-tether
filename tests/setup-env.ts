@@ -36,4 +36,5 @@ beforeEach(() => {
   process.env.PI_MISTRAL_VIBE_TETHER_SOURCE_VIBE_HOME = mkdtempSync(
     join(ROOT, "t-src-"),
   );
+  process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(ROOT, "t-agent-"));
 });

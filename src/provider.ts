@@ -1,4 +1,14 @@
 import { randomUUID } from "node:crypto";
+import { stat } from "node:fs/promises";
+import { hostLoginPath } from "./data-dir.js";
+import { resolveAppServer } from "./process-manager.js";
+import {
+  DEFAULT_MISTRAL_API_BASE,
+  attestVibeScope,
+  scopeFromIdentityPayload,
+  scopesEqual,
+  type VibeCatalogScope,
+} from "./model-discovery.js";
 import { createAssistantMessageEventStream } from "@earendil-works/pi-ai";
 import type {
   AssistantMessageEventStream,
@@ -25,7 +35,9 @@ import {
   CliProcess,
   getCliProcess,
   retireCliProcess,
+  retireParkedCliProcessesOutsideScope,
   takeUnexpectedParkedExit,
+  VibeScopeVerificationError,
   type EpisodeSink,
 } from "./cli-process.js";
 import {
@@ -47,6 +59,7 @@ import {
   strictTransport,
   systemOverheadDisclosure,
   toolResultSpillDisclosure,
+  thinkingClampedDisclosure,
   unsupportedControlDisclosure,
   type Disclosure,
   type DisclosureRecord,
@@ -71,9 +84,34 @@ function processErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+async function refuseScope(message: string, onScopeMismatch?: (signal?: AbortSignal) => void | Promise<void>, signal?: AbortSignal): Promise<never> {
+  try {
+    await onScopeMismatch?.(signal);
+  } catch {
+    /* refresh is best-effort */
+  }
+  throw new Error(message);
+}
+
+const missingScopeMsg =
+  "Mistral Vibe account scope has not been verified yet. Run /vibe-login to sign in or /vibe-status refresh to reload models.";
+const signedOutMsg =
+  "Mistral Vibe is signed out. Run /vibe-login to sign in or /vibe-status refresh to update models.";
+const changedScopeMsg =
+  "Mistral Vibe account or endpoint changed since the model list was saved. Run /vibe-login or /vibe-status refresh before sending a prompt.";
+function unverifiedScopeMsg(detail?: string): string {
+  return (
+    "Could not verify the signed-in Mistral Vibe account before running" +
+    (detail ? ": " + detail : "") +
+    ". Run /vibe-login or /vibe-status refresh."
+  );
+}
+
 /** Extended stream options: Pi's SimpleStreamOptions plus host plumbing. */
 export type StreamOptions = SimpleStreamOptions & {
   cwd?: string;
+  /** The thinking level the user asked for before any clamp, if Pi told us. */
+  requestedThinkingLevel?: string;
   notify?: (message: string) => void;
   recordDisclosure?: (entry: DisclosureRecord) => void;
   /** Broker socket for the MCP handoff; started lazily when omitted. */
@@ -84,6 +122,9 @@ export type StreamOptions = SimpleStreamOptions & {
   reportingScope?: object;
   /** Display surface for native web search entries (extension-owned). */
   nativeSearch?: NativeSearchSurface;
+  verifyScope?: boolean;
+  expectedScope?: VibeCatalogScope;
+  onScopeMismatch?: (signal?: AbortSignal) => void | Promise<void>;
 };
 
 /** The request the transport is asked for; any change retires the session. */
@@ -274,14 +315,46 @@ export function streamViaAcp(
     // Effort validation: an unsupported level is a refusal, never a clamp.
     const spec = modelSpecFor(model.id);
     let effort: string | undefined;
+    if (
+      spec?.effortLevelsKnown === false &&
+      (options?.reasoning !== undefined ||
+        (options?.requestedThinkingLevel !== undefined && options.requestedThinkingLevel !== "off"))
+    ) {
+      throw new Error(
+        `${model.id} thinking levels have not been observed yet; run /vibe-login or restart Pi to refresh the catalog, or omit thinking.`,
+      );
+    }
     if (options?.reasoning !== undefined) {
       if (spec) {
         effort = effortFor(spec, options.reasoning as string);
       } else {
         throw new Error(
-          `${model.id} does not offer adjustable thinking levels (fixed by vibe); omit thinking or use off.`,
+          `${model.id} is not in the Mistral Vibe model catalog, so its thinking levels are unknown. Run /vibe-login or restart Pi to refresh the catalog, or omit thinking.`,
         );
       }
+    }
+    // A request that Pi clamped before calling us is disclosed here, once
+    // per session on screen and on every occurrence in the ledger. This
+    // runs before any process opens and before the standing overhead note,
+    // so strict mode refuses on the clamp itself.
+    const requestedThinking = options?.requestedThinkingLevel;
+    const effectiveThinking = effort ?? (options?.reasoning === undefined ? "off" : undefined);
+    if (
+      spec &&
+      spec.effortLevelsKnown !== false &&
+      requestedThinking !== undefined &&
+      effectiveThinking !== undefined &&
+      !(spec.effortLevels as readonly string[]).includes(requestedThinking) &&
+      requestedThinking !== effectiveThinking
+    ) {
+      emit(
+        thinkingClampedDisclosure(
+          model.id,
+          requestedThinking,
+          effectiveThinking,
+          spec.effortLevels.length > 0 ? (spec.effortLevels as readonly string[]) : ["off (fixed by vibe)"],
+        ),
+      );
     }
 
     const requestSignatureValue = buildRequestSignature({
@@ -301,11 +374,15 @@ export function streamViaAcp(
       const checkpoint = cli.piHistory;
       const historyMatches =
         !!checkpoint && matchesPrefix(messages, checkpoint, historyHash);
+      const scopeMatches =
+        options?.verifyScope !== true ||
+        (options.expectedScope !== undefined && scopesEqual(cli.attestedScope, options.expectedScope));
       const reusable =
         cli.alive &&
         !cli.compactionTainted &&
         cli.requestSignature === requestSignatureValue &&
-        historyMatches;
+        historyMatches &&
+        scopeMatches;
       if (reusable && sessionId) {
         const delta = messages.slice(checkpoint!.length);
         const toolResults = delta.filter((m) => m?.role === "toolResult");
@@ -320,7 +397,9 @@ export function streamViaAcp(
         }
       }
       if (mode === "spawn") {
-        await cli.retire([cli.compactionTainted ? "compactionTainted" : "sessionMismatch"]);
+        await cli.retire([
+          cli.compactionTainted ? "compactionTainted" : !scopeMatches ? "scope_mismatch" : "sessionMismatch",
+        ]);
         cli = undefined;
       }
     }
@@ -371,6 +450,8 @@ export function streamViaAcp(
       }
     } else {
       // ---- 2. Fresh or warm prompt turn.
+      let verifiedAttestedScope: VibeCatalogScope | undefined;
+      let identityVerified = false;
       let spawnPrior: any[] = [];
       if (mode === "spawn") {
         let lastNonUserIndex = -1;
@@ -386,6 +467,195 @@ export function streamViaAcp(
           spawnPrior = messages.slice(0, lastNonUserIndex + 1);
           const trailing = messages.slice(lastNonUserIndex + 1);
           promptBlocks = [...replayPiMessages(spawnPrior), ...userMessagesToBlocks(trailing)];
+        }
+      }
+      if (options?.verifyScope === true) {
+        if (!options.expectedScope) {
+          if (cli) await cli.retire(["scope_unverified"]);
+          await retireParkedCliProcessesOutsideScope(undefined, "scope_unverified");
+          await refuseScope(missingScopeMsg, options.onScopeMismatch, options.signal);
+        }
+        const expectedScope = options.expectedScope!;
+        const useAppServer = expectedScope.endpoint !== DEFAULT_MISTRAL_API_BASE;
+        if (useAppServer) {
+          const attested = await attestVibeScope({ signal: options?.signal });
+          if (attested.status === "signed_out") {
+            if (cli) await cli.retire(["scope_signed_out"]);
+            await retireParkedCliProcessesOutsideScope(undefined, "scope_signed_out");
+            await refuseScope(signedOutMsg, options.onScopeMismatch, options.signal);
+          } else if (attested.status !== "ok") {
+            if (cli) await cli.retire(["scope_unverified"]);
+            await retireParkedCliProcessesOutsideScope(undefined, "scope_unverified");
+            await refuseScope(unverifiedScopeMsg(attested.reason), options.onScopeMismatch, options.signal);
+          } else if (!scopesEqual(attested.scope, expectedScope)) {
+            if (cli) await cli.retire(["scope_mismatch"]);
+            await retireParkedCliProcessesOutsideScope(attested.scope, "scope_mismatch");
+            await refuseScope(changedScopeMsg, options.onScopeMismatch, options.signal);
+          } else {
+            verifiedAttestedScope = attested.scope;
+          }
+          if (mode === "turn" && cli) {
+            if (attested.status === "ok" && !scopesEqual(cli.attestedScope, attested.scope)) {
+              await cli.retire(["scope_mismatch"]);
+              await retireParkedCliProcessesOutsideScope(attested.scope, "scope_mismatch");
+              await refuseScope(changedScopeMsg, options.onScopeMismatch, options.signal);
+            }
+            try {
+              await cli.verifyLoginLink();
+            } catch (err) {
+              if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
+                await cli.retire(["scope_signed_out"]);
+                await retireParkedCliProcessesOutsideScope(undefined, "scope_signed_out");
+                await refuseScope(signedOutMsg, options.onScopeMismatch, options.signal);
+              }
+              throw err;
+            }
+          }
+        } else if (mode === "turn") {
+          let verification;
+          try {
+            verification = await cli!.verifyLoginLink();
+          } catch (err) {
+            await cli!.retire(["scope_signed_out"]);
+            if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
+              await retireParkedCliProcessesOutsideScope(undefined, "scope_signed_out");
+              await refuseScope(signedOutMsg, options.onScopeMismatch, options.signal);
+            }
+            throw err;
+          }
+          let hasAppServer = false;
+          if (verification?.realMetadataChanged) {
+            try {
+              hasAppServer = resolveAppServer() !== undefined;
+            } catch {
+              hasAppServer = false;
+            }
+          }
+          if (verification?.realMetadataChanged && hasAppServer) {
+            const attested = await attestVibeScope({ signal: options?.signal });
+            if (attested.status === "signed_out") {
+              await cli!.retire(["scope_mismatch"]);
+              await retireParkedCliProcessesOutsideScope(undefined, "scope_signed_out");
+              await refuseScope(signedOutMsg, options.onScopeMismatch, options.signal);
+            } else if (attested.status !== "ok") {
+              await cli!.retire(["scope_mismatch"]);
+              await retireParkedCliProcessesOutsideScope(undefined, "scope_unverified");
+              await refuseScope(unverifiedScopeMsg(attested.reason), options.onScopeMismatch, options.signal);
+            } else if (!scopesEqual(attested.scope, expectedScope) || !scopesEqual(attested.scope, cli!.attestedScope)) {
+              await retireParkedCliProcessesOutsideScope(attested.scope, "scope_mismatch");
+              await cli!.retire(["scope_mismatch"]);
+              await refuseScope(changedScopeMsg, options.onScopeMismatch, options.signal);
+            }
+          } else {
+            let identity: unknown;
+            try {
+              identity = await cli!.readIdentity({ signal: options?.signal });
+            } catch (err) {
+              if (options?.signal?.aborted) throw err;
+              await cli!.retire(["scope_unverified"]);
+              await retireParkedCliProcessesOutsideScope(undefined, "scope_unverified");
+              await refuseScope(unverifiedScopeMsg(err instanceof Error ? err.message : String(err)), options.onScopeMismatch, options.signal);
+            }
+            const attestedScope = scopeFromIdentityPayload(identity, DEFAULT_MISTRAL_API_BASE);
+            if (!attestedScope) {
+              await cli!.retire(["scope_unverified"]);
+              await retireParkedCliProcessesOutsideScope(undefined, "scope_unverified");
+              await refuseScope(unverifiedScopeMsg("identity response did not include an account id"), options.onScopeMismatch, options.signal);
+            }
+            if (!scopesEqual(attestedScope, expectedScope) || !scopesEqual(attestedScope, cli!.attestedScope)) {
+              await retireParkedCliProcessesOutsideScope(attestedScope, "scope_mismatch");
+              await cli!.retire(["scope_mismatch"]);
+              await refuseScope(changedScopeMsg, options.onScopeMismatch, options.signal);
+            }
+          }
+        } else if (mode === "spawn") {
+          try {
+            await stat(hostLoginPath());
+          } catch (err) {
+            if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
+              await retireParkedCliProcessesOutsideScope(undefined, "scope_signed_out");
+              await refuseScope(signedOutMsg, options.onScopeMismatch, options.signal);
+            }
+            throw err;
+          }
+          {
+            const promptImageCount = countBlockImages(promptBlocks);
+            if (promptImageCount > VIBE_MAX_PROMPT_IMAGES) {
+              const disclosure = imageAttachmentLimitDisclosure(promptImageCount, VIBE_MAX_PROMPT_IMAGES);
+              emit(disclosure);
+              throw new Error(disclosure.message);
+            }
+          }
+          assertImageSupport(model.id, promptBlocks);
+          if (options?.signal?.aborted) {
+            throw new Error("Request aborted");
+          }
+          {
+            const handoffSocket =
+              tools.length > 0
+                ? options?.handoffSocket ?? (await startHandoffBroker())
+                : options?.handoffSocket ?? "";
+            const surface = options?.nativeSearch;
+            const onNativeSearch = surface
+              ? (entry: NativeSearchEntry) => {
+                  try {
+                    surface.record(entry);
+                  } catch {
+                    /* a display fault must not break ACP routing */
+                  }
+                }
+              : undefined;
+            try {
+              cli = await CliProcess.open({
+                sessionId: processKey,
+                requestSignature: requestSignatureValue,
+                systemPrompt,
+                tools,
+                handoffSocket,
+                modelId: model.id,
+                effort,
+                signal: options?.signal,
+                nativeSearch,
+                onNativeSearch,
+                verifyIdentityScope: expectedScope,
+                onIdentityVerified: (scope) => {
+                  identityVerified = true;
+                  verifiedAttestedScope = scope;
+                },
+              });
+            } catch (err) {
+              if (err instanceof VibeScopeVerificationError) {
+                if (err.kind === "mismatch") {
+                  await retireParkedCliProcessesOutsideScope(err.attestedScope, "scope_mismatch");
+                  await refuseScope(changedScopeMsg, options.onScopeMismatch, options.signal);
+                } else {
+                  await retireParkedCliProcessesOutsideScope(undefined, "scope_unverified");
+                  await refuseScope(unverifiedScopeMsg(err.detail), options.onScopeMismatch, options.signal);
+                }
+              } else if (!identityVerified && !options?.signal?.aborted) {
+                let hasAppServer = false;
+                try {
+                  hasAppServer = resolveAppServer() !== undefined;
+                } catch {
+                  hasAppServer = false;
+                }
+                if (hasAppServer) {
+                  const attested = await attestVibeScope({ signal: options?.signal });
+                  if (attested.status === "signed_out") {
+                    await retireParkedCliProcessesOutsideScope(undefined, "scope_signed_out");
+                    await refuseScope(signedOutMsg, options.onScopeMismatch, options.signal);
+                  } else if (attested.status !== "ok") {
+                    await retireParkedCliProcessesOutsideScope(undefined, "scope_unverified");
+                    await refuseScope(unverifiedScopeMsg(attested.reason), options.onScopeMismatch, options.signal);
+                  } else if (!scopesEqual(attested.scope, expectedScope)) {
+                    await retireParkedCliProcessesOutsideScope(attested.scope, "scope_mismatch");
+                    await refuseScope(changedScopeMsg, options.onScopeMismatch, options.signal);
+                  }
+                }
+              }
+              throw err;
+            }
+          }
         }
       }
       let imageLimitRefusal = false;
@@ -444,7 +714,7 @@ export function streamViaAcp(
       }
       assertImageSupport(model.id, promptBlocks);
 
-      if (mode === "spawn") {
+      if (mode === "spawn" && !cli) {
         if (options?.signal?.aborted) {
           throw new Error("Request aborted");
         }
@@ -473,6 +743,7 @@ export function streamViaAcp(
           signal: options?.signal,
           nativeSearch,
           onNativeSearch,
+          attestedScope: verifiedAttestedScope,
         });
       }
     }

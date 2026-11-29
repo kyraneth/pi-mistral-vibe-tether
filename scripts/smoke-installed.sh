@@ -18,6 +18,17 @@ npm_cache="${NPM_CONFIG_CACHE:-$(npm config get cache)}"
 work=$(mktemp -d "${TMPDIR:-/tmp}/pi-vibe-smoke.XXXXXX")
 work=$(cd "$work" && pwd -P)
 printf 'Installed Pi: %s\nSmoke evidence: %s\n' "$pi" "$work"
+# UNIX socket paths are short. When the work tree is too deep for one,
+# use a short runtime base instead, unless the caller already chose one.
+runtime_override="${PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR:-}"
+if [[ -z "$runtime_override" ]]; then
+  runtime_path="$work/runtime"
+  if (( ${#runtime_path} > 55 )); then
+    short_runtime=$(mktemp -d /tmp/pv-smk.XXXXXX)
+    trap 'rm -rf "$short_runtime"' EXIT
+    runtime_override="$short_runtime"
+  fi
+fi
 mkdir -p "$work"/{home,config,data,cache,state,runtime,tmp,agent/npm,cwd,bin,control-agent}
 chmod 700 "$work/runtime"
 for cli in claude muse agy antigravity vibe; do
@@ -35,6 +46,49 @@ process.stdin.resume();
 setInterval(() => {}, 1000);
 EOF
 chmod +x "$work/bin/vibe-acp"
+# Stalling vibe-app-server: records invocation, never answers initialize,
+# exits on SIGTERM. Startup and offline listing must never invoke it either.
+cat > "$work/bin/vibe-app-server" <<EOF
+#!/usr/bin/env node
+const fs = require("node:fs");
+fs.writeFileSync("$work/vibe-app-server.invoked", "invoked\n");
+process.on("SIGTERM", () => process.exit(0));
+process.on("SIGINT", () => process.exit(0));
+process.stdin.resume();
+setInterval(() => {}, 1000);
+EOF
+chmod +x "$work/bin/vibe-app-server"
+
+# Seed Pi's own provider model store (models-store.json) with Pi Model
+# rows: "large" writes Mistral Large 4.0 plus Mistral Medium Latest,
+# "deepseek" writes DeepSeek plus Mistral Large 4.0.
+seed_models_store() {
+  local mode="$1"
+  node -e '
+const fs = require("node:fs");
+const mode = process.argv[1];
+const out = process.argv[2];
+const map = (levels) => {
+  const m = { off: null, minimal: null, low: null, medium: null, high: null, xhigh: null, max: null };
+  for (const level of levels) m[level] = level;
+  return m;
+};
+const row = (id, name, levels) => ({
+  id, name, api: "mistral-vibe", provider: "mistral-vibe",
+  baseUrl: "pi-mistral-vibe-tether", reasoning: levels.length > 0,
+  thinkingLevelMap: map(levels), input: ["text", "image"],
+  contextWindow: 384000, maxTokens: 262144,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+});
+const large = row("mistral-large-4-0", "Mistral Large 4.0", ["low", "medium", "high"]);
+const medium = row("mistral-medium-latest", "Mistral Medium Latest", ["off", "high"]);
+const deepseek = row("deepseek-v4-1-flash-1017", "DeepSeek V4.1 Flash", ["off", "low", "high", "max"]);
+const models = mode === "deepseek" ? [deepseek, large] : [large, medium];
+const etag = "vibe-scope:v1:" + JSON.stringify({ endpoint: "https://api.mistral.ai/v1", accountId: "smoke-account", workspaceId: "smoke-workspace", organizationId: null });
+fs.mkdirSync(require("node:path").dirname(out), { recursive: true });
+fs.writeFileSync(out, JSON.stringify({ "mistral-vibe": { models, checkedAt: Date.now(), etag } }));
+' "$mode" "$work/agent/models-store.json"
+}
 
 clean=(env -i "PATH=$work/bin:$PATH" "HOME=$work/home" "TMPDIR=$work/tmp"
   "XDG_CONFIG_HOME=$work/config" "XDG_CONFIG_DIRS=$work/config"
@@ -50,6 +104,10 @@ clean_control=(env -i "PATH=$work/bin:$PATH" "HOME=$work/home" "TMPDIR=$work/tmp
   "PI_CODING_AGENT_DIR=$work/control-agent" "PI_CODING_AGENT_SESSION_DIR=$work/control-agent/sessions"
   "OPENAI_API_KEY=offline-listing-fixture-not-a-key"
   PI_OFFLINE=1 PI_TELEMETRY=0 PI_SKIP_VERSION_CHECK=1 CI=1)
+if [[ -n "$runtime_override" ]]; then
+  clean+=("PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR=$runtime_override")
+  clean_control+=("PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR=$runtime_override")
+fi
 
 if (( $# > 1 )); then
   printf 'Usage: %s [package.tgz]\n' "$0" >&2
@@ -74,20 +132,38 @@ if [[ -e "$work/agent/npm/node_modules/@earendil-works/pi-ai" ]]; then
 fi
 "${clean[@]}" "$pi" --version | tee "$work/pi.version"
 
-# Check 1: installed extension loads offline and lists Mistral models
-# without ever invoking the stalled vibe-acp.
+# Check 1a: with no models-store.json, listing Mistral models is an empty
+# result that never invokes either stalled Vibe binary.
+rm -f "$work/agent/models-store.json"
+status=0
+"${clean[@]}" "$pi" -ns -np -nc --no-mcp --no-session --list-models mistral-vibe \
+  </dev/null > "$work/load-1a.stdout" 2> "$work/load-1a.stderr" || status=$?
+printf '%s\n' "$status" > "$work/pi.exit"
+tee < "$work/load-1a.stderr" >&2
+if (( status != 0 )) || [[ -s "$work/load-1a.stderr" ]] ||
+  ! grep -q 'No models matching "mistral-vibe"' "$work/load-1a.stdout" ||
+  [[ -e "$work/vibe-acp.invoked" ]] || [[ -e "$work/vibe-app-server.invoked" ]]; then
+  printf 'Installed extension smoke 1a failed for %s\n' "$name" >&2
+  exit 1
+fi
+printf 'Check 1a PASS\n'
+
+# Check 1b: with Large and Medium seeded in models-store.json, listing
+# shows them without ever invoking either stalled Vibe binary.
+seed_models_store large
 status=0
 "${clean[@]}" "$pi" -ns -np -nc --no-mcp --no-session --list-models mistral-vibe \
   </dev/null > "$work/load.stdout" 2> "$work/load.stderr" || status=$?
 printf '%s\n' "$status" > "$work/pi.exit"
 tee < "$work/load.stderr" >&2
-if (( status != 0 )) || grep -q '^Error:' "$work/load.stderr" ||
+if (( status != 0 )) || [[ -s "$work/load.stderr" ]] ||
   ! grep -q 'mistral-large-4-0' "$work/load.stdout" ||
   ! grep -q 'mistral-medium-latest' "$work/load.stdout" ||
-  [[ -e "$work/vibe-acp.invoked" ]]; then
-  printf 'Installed extension smoke failed for %s\n' "$name" >&2
+  [[ -e "$work/vibe-acp.invoked" ]] || [[ -e "$work/vibe-app-server.invoked" ]]; then
+  printf 'Installed extension smoke 1b failed for %s\n' "$name" >&2
   exit 1
 fi
+printf 'Check 1b PASS\n'
 
 # Check 2: non-Mistral Pi startup is not delayed by a stalled vibe-acp,
 # with or without the installed extension.
@@ -100,7 +176,7 @@ status_installed=0
 if (( status_control != 0 || status_installed != 0 )) ||
   ! cmp -s "$work/control.stdout" "$work/openai.stdout" ||
   ! grep -q 'openai ' "$work/openai.stdout" ||
-  [[ -e "$work/vibe-acp.invoked" ]]; then
+  [[ -e "$work/vibe-acp.invoked" ]] || [[ -e "$work/vibe-app-server.invoked" ]]; then
   printf 'Stalled-Vibe non-Mistral check failed\n' >&2
   exit 1
 fi
@@ -253,7 +329,7 @@ rl.on("line", (line) => {
   } else if (msg.method === "_account/read") {
     send({ jsonrpc: "2.0", id: id, result: { plan: { name: "Vibe EDU", title: "Vibe Education" }, budget: { usagePercentage: 42, resetAt: "2026-12-01T00:00:00Z", paygEnabled: false }, keyScope: "vibe:read", accessScope: "full" } });
   } else if (msg.method === "_identity/read") {
-    send({ jsonrpc: "2.0", id: id, result: { workspace: "workspace-1", organization: "org-1", keyScope: "vibe:read", accessScope: "full" } });
+    send({ jsonrpc: "2.0", id: id, result: { id: "smoke-account", workspace: { id: "smoke-workspace", name: "Smoke Workspace" }, organization: null, keyScope: "vibe:read", accessScope: "full" } });
   } else {
     send({ jsonrpc: "2.0", id: id, error: { code: -32601, message: "unsupported method " + msg.method } });
   }
@@ -282,6 +358,9 @@ run_smoke_arm() {
   if [[ "$strict" == "1" ]]; then
     arm_env+=("PI_MISTRAL_VIBE_TETHER_STRICT=1")
   fi
+  if [[ -n "$runtime_override" ]]; then
+    arm_env+=("PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR=$runtime_override")
+  fi
   local status=0
   "${arm_env[@]}" "$pi" -a --mode json -p --provider mistral-vibe --model mistral-large-4-0 \
     "Smoke test prompt" </dev/null > "$work/arm-$arm.json" 2> "$work/arm-$arm.stderr" || status=$?
@@ -298,6 +377,8 @@ count_in_entries() {
 # Arm off: connectors stay disabled, no entries, reply still arrives.
 # Permanent route facts are log-only: the ledger records the
 # disclosure, but nothing reaches stderr/screen as a tether warning.
+# The arms below need mistral-large-4-0 in Pi's model store.
+seed_models_store large
 run_smoke_arm off 0 0
 if grep -q '\[pi-mistral-vibe-tether\]' "$work/arm-off.stderr" 2>/dev/null; then
   printf 'Installed native-search off arm leaked a permanent route fact to stderr\n' >&2
@@ -383,3 +464,180 @@ if [[ -e "$work/agent/npm/node_modules/@earendil-works/pi-tui" ]]; then
   exit 1
 fi
 printf 'Native-search Check 3 PASS\n'
+
+# Check 4: startup differential. Every shape below must still load the
+# extension, list non-Vibe models cleanly, and report zero symlink-loop
+# errors on stderr: a looping VIBE_HOME, and a looping, corrupt, or
+# absent models-store.json.
+check_openai_listing() {
+  local label="$1" home="$2"
+  local out="$work/check4-$label.stdout"
+  local err="$work/check4-$label.stderr"
+  local -a list_env=(env -i "PATH=$work/bin:$PATH" "HOME=$work/home" "TMPDIR=$work/tmp"
+    "XDG_CONFIG_HOME=$work/config" "XDG_CONFIG_DIRS=$work/config"
+    "XDG_DATA_HOME=$work/data" "XDG_DATA_DIRS=$work/data"
+    "XDG_CACHE_HOME=$work/cache" "XDG_STATE_HOME=$work/state" "XDG_RUNTIME_DIR=$work/runtime"
+    "PI_CODING_AGENT_DIR=$work/agent" "PI_CODING_AGENT_SESSION_DIR=$work/agent/sessions"
+    "OPENAI_API_KEY=offline-listing-fixture-not-a-key"
+    PI_OFFLINE=1 PI_TELEMETRY=0 PI_SKIP_VERSION_CHECK=1 CI=1
+    "PI_MISTRAL_VIBE_TETHER_SOURCE_VIBE_HOME=$home")
+  if [[ -n "$runtime_override" ]]; then
+    list_env+=("PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR=$runtime_override")
+  fi
+  local status=0
+  "${list_env[@]}" "$pi" -ns -np -nc --no-mcp --no-session --list-models openai </dev/null > "$out" 2> "$err" || status=$?
+  if (( status != 0 )) || grep -q '^Error:' "$err" || grep -qi 'symlink loop' "$err" || ! grep -q 'openai ' "$out"; then
+    printf 'Startup differential %s failed (status %s)\n' "$label" "$status" >&2
+    exit 1
+  fi
+  printf 'Startup differential %s PASS\n' "$label"
+}
+mkdir -p "$work/home-loop" "$work/home-normal"
+printf 'smoke-login-fixture\n' > "$work/home-normal/.env"
+ln -s "$work/home-loop/b" "$work/home-loop/a"
+ln -s "$work/home-loop/a" "$work/home-loop/b"
+check_openai_listing vibe-home-loop "$work/home-loop/a"
+rm -f "$work/agent/models-store.json"
+ln -s "$work/agent/models-store.json" "$work/agent/models-store.json"
+check_openai_listing store-symlink-loop "$work/home-normal"
+rm -f "$work/agent/models-store.json"
+printf '{not json' > "$work/agent/models-store.json"
+check_openai_listing store-corrupt "$work/home-normal"
+rm -f "$work/agent/models-store.json"
+check_openai_listing store-absent "$work/home-normal"
+printf 'Startup differential Check 4 PASS\n'
+
+# Check 5: installed DeepSeek thinking boundary over a fake vibe-acp,
+# backed by DeepSeek seeded in Pi's models-store.json.
+mkdir -p "$work/deepseek-home" "$work/deepseek-bin"
+printf 'smoke-login-fixture\n' > "$work/deepseek-home/.env"
+seed_models_store deepseek
+cat > "$work/deepseek-bin/fake-vibe-acp-deepseek" <<'EOF'
+#!/usr/bin/env node
+const fs = require("node:fs");
+const { createInterface } = require("node:readline");
+const logPath = process.env.FAKE_ACP_LOG || "";
+function log(entry) { if (!logPath) return; try { fs.appendFileSync(logPath, JSON.stringify(entry) + "\n"); } catch {} }
+function send(obj) { log({ dir: "out", msg: obj }); process.stdout.write(JSON.stringify(obj) + "\n"); }
+log({ dir: "invoked" });
+let sessionId = "deepseek-smoke-1";
+let configOptions = [
+  { id: "agent", currentValue: "default", options: [{ value: "default", name: "Default" }, { value: "pi", name: "Pi" }] },
+  { id: "mode", currentValue: "auto", options: [{ value: "ask", name: "Ask" }, { value: "auto", name: "Auto" }] },
+  { id: "model", currentValue: "deepseek-v4-1-flash-1017", options: [{ value: "deepseek-v4-1-flash-1017", name: "DeepSeek V4.1 Flash" }, { value: "mistral-large-4-0", name: "Mistral Large 4.0" }] },
+  { id: "thinking", currentValue: "low", options: [{ value: "off" }, { value: "low" }, { value: "high" }, { value: "max" }] },
+];
+let currentModeId = "auto";
+const availableModes = [{ id: "ask", name: "Ask" }, { id: "auto", name: "Auto" }];
+function sendUpdate(update) { send({ jsonrpc: "2.0", method: "session/update", params: { sessionId, update } }); }
+const rl = createInterface({ input: process.stdin });
+rl.on("line", (line) => {
+  let msg;
+  try { msg = JSON.parse(line); } catch { return; }
+  log({ dir: "in", msg });
+  if (msg.method === undefined || msg.id === undefined || msg.id === null) return;
+  const id = msg.id;
+  const params = msg.params || {};
+  if (msg.method === "initialize") {
+    send({ jsonrpc: "2.0", id, result: { agentInfo: { version: "3.1.5", name: "vibe" }, agentCapabilities: { promptCapabilities: { image: true } } } });
+  } else if (msg.method === "session/new") {
+    send({ jsonrpc: "2.0", id, result: { sessionId, configOptions, modes: { availableModes, currentModeId } } });
+  } else if (msg.method === "session/set_config_option") {
+    const opt = configOptions.find((o) => o.id === params.configId);
+    if (opt) opt.currentValue = params.value;
+    send({ jsonrpc: "2.0", id, result: { configOptions } });
+  } else if (msg.method === "session/set_mode") {
+    currentModeId = params.modeId;
+    const modeOpt = configOptions.find((o) => o.id === "mode");
+    if (modeOpt) modeOpt.currentValue = params.modeId;
+    send({ jsonrpc: "2.0", id, result: {} });
+  } else if (msg.method === "session/prompt") {
+    log({ dir: "prompt" });
+    sendUpdate({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "ACP deepseek OK" } });
+    send({ jsonrpc: "2.0", id, result: { stopReason: "end_turn", usage: { inputTokens: 1000, outputTokens: 100, cachedReadTokens: 200 } } });
+  } else if (msg.method === "_account/read") {
+    send({ jsonrpc: "2.0", id, result: { plan: { name: "Vibe EDU", title: "Vibe Education" }, budget: { usagePercentage: 42, resetAt: "2026-12-01T00:00:00Z", paygEnabled: false }, keyScope: "vibe:read", accessScope: "full" } });
+  } else if (msg.method === "_identity/read") {
+    send({ jsonrpc: "2.0", id, result: { id: "smoke-account", workspace: { id: "smoke-workspace", name: "Smoke Workspace" }, organization: null, keyScope: "vibe:read", accessScope: "full" } });
+  } else {
+    send({ jsonrpc: "2.0", id, error: { code: -32601, message: "unsupported method " + msg.method } });
+  }
+});
+process.on("SIGTERM", () => process.exit(0));
+process.on("SIGINT", () => process.exit(0));
+EOF
+chmod +x "$work/deepseek-bin/fake-vibe-acp-deepseek"
+run_deepseek_arm() {
+  local label="$1" thinking="$2" strict="$3"
+  shift 3
+  local prompts=("$@")
+  if (( ${#prompts[@]} == 0 )); then prompts=("Smoke test prompt"); fi
+  mkdir -p "$work/deepseek-sessions-$label"
+  local -a ds_env=(env -i "PATH=$work/bin:$PATH" "HOME=$work/home" "TMPDIR=$work/tmp"
+    "XDG_CONFIG_HOME=$work/config" "XDG_CONFIG_DIRS=$work/config"
+    "XDG_DATA_HOME=$work/data" "XDG_DATA_DIRS=$work/data"
+    "XDG_CACHE_HOME=$work/cache" "XDG_STATE_HOME=$work/state" "XDG_RUNTIME_DIR=$work/runtime"
+    "PI_CODING_AGENT_DIR=$work/agent" "PI_CODING_AGENT_SESSION_DIR=$work/deepseek-sessions-$label"
+    "OPENAI_API_KEY=offline-listing-fixture-not-a-key"
+    PI_OFFLINE=1 PI_TELEMETRY=0 PI_SKIP_VERSION_CHECK=1 CI=1
+    "PI_MISTRAL_VIBE_TETHER_CLI=$work/deepseek-bin/fake-vibe-acp-deepseek"
+    "PI_MISTRAL_VIBE_TETHER_SOURCE_VIBE_HOME=$work/deepseek-home"
+    "FAKE_ACP_LOG=$work/deepseek-$label.log.jsonl")
+  if [[ "$strict" == "1" ]]; then
+    ds_env+=("PI_MISTRAL_VIBE_TETHER_STRICT=1")
+  fi
+  if [[ -n "$runtime_override" ]]; then
+    ds_env+=("PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR=$runtime_override")
+  fi
+  local status=0
+  "${ds_env[@]}" "$pi" -a --mode json -p --provider mistral-vibe --model deepseek-v4-1-flash-1017 --thinking "$thinking" "${prompts[@]}" </dev/null > "$work/deepseek-$label.json" 2> "$work/deepseek-$label.stderr" || status=$?
+  printf '%s' "$status" > "$work/deepseek-$label.exit"
+}
+deepseek_thinking_value() {
+  grep -F '"configId":"thinking"' "$work/deepseek-$1.log.jsonl" 2>/dev/null | head -n 1
+}
+run_deepseek_arm max max 0
+max_notices=$((grep -o 'does not offer thinking level' "$work/deepseek-max.stderr" 2>/dev/null || true) | wc -l | tr -d ' ')
+if [[ "$(cat "$work/deepseek-max.exit")" != "0" ]] || ! grep -Fq '"configId":"thinking","value":"max"' "$work/deepseek-max.log.jsonl" || ! grep -q 'ACP deepseek OK' "$work/deepseek-max.json" || [[ "$max_notices" != "0" ]]; then
+  printf 'DeepSeek max arm failed (status %s)\n' "$(cat "$work/deepseek-max.exit")" >&2
+  exit 1
+fi
+printf 'DeepSeek max arm PASS\n'
+run_deepseek_arm off off 0
+off_notices=$((grep -o 'does not offer thinking level' "$work/deepseek-off.stderr" 2>/dev/null || true) | wc -l | tr -d ' ')
+if [[ "$(cat "$work/deepseek-off.exit")" != "0" ]] || ! grep -Fq '"configId":"thinking","value":"off"' "$work/deepseek-off.log.jsonl" || ! grep -q 'ACP deepseek OK' "$work/deepseek-off.json" || [[ "$off_notices" != "0" ]]; then
+  printf 'DeepSeek off arm failed (status %s)\n' "$(cat "$work/deepseek-off.exit")" >&2
+  exit 1
+fi
+printf 'DeepSeek off arm PASS\n'
+run_deepseek_arm xhigh xhigh 0 "Fixture turn 1" "Fixture turn 2"
+xhigh_notices=$((grep -o 'does not offer thinking level xhigh; using max instead' "$work/deepseek-xhigh.stderr" 2>/dev/null || true) | wc -l | tr -d ' ')
+if [[ "$(cat "$work/deepseek-xhigh.exit")" != "0" ]] || ! grep -Fq '"configId":"thinking","value":"max"' "$work/deepseek-xhigh.log.jsonl" || ! grep -q 'ACP deepseek OK' "$work/deepseek-xhigh.json" || ! grep -q 'xhigh' "$work/deepseek-xhigh.stderr" || [[ "$xhigh_notices" != "1" ]]; then
+  printf 'DeepSeek xhigh default arm failed (status %s)\n' "$(cat "$work/deepseek-xhigh.exit")" >&2
+  exit 1
+fi
+if grep -q '"dir":"prompt"' "$work/deepseek-xhigh.log.jsonl" && ! grep -q 'xhigh' "$work/deepseek-xhigh.stderr"; then
+  printf 'DeepSeek xhigh default arm did not disclose the clamp\n' >&2
+  exit 1
+fi
+printf 'DeepSeek xhigh default arm PASS\n'
+run_deepseek_arm xhigh-strict xhigh 1
+if [[ -e "$work/deepseek-xhigh-strict.log.jsonl" ]] || grep -q '"dir":"prompt"' "$work/deepseek-xhigh-strict.log.jsonl" 2>/dev/null || ! grep -q 'xhigh' "$work/deepseek-xhigh-strict.json" "$work/deepseek-xhigh-strict.stderr" 2>/dev/null || ! grep -q 'max' "$work/deepseek-xhigh-strict.json" "$work/deepseek-xhigh-strict.stderr" 2>/dev/null || ! node -e 'const fs=require("node:fs");const text=fs.readFileSync(process.argv[1],"utf8");const level=process.argv[2];const value=process.argv[3];const errors=[];for(const line of text.split("\n")){if(!line.startsWith("{"))continue;try{const r=JSON.parse(line);if(r.type==="message_end"&&r.message&&r.message.errorMessage)errors.push(r.message.errorMessage);}catch{}}if(!errors.some((e)=>e.includes(level)&&e.includes(value)))process.exit(1);' "$work/deepseek-xhigh-strict.json" xhigh max 2>/dev/null; then
+  printf 'DeepSeek xhigh strict arm failed (status %s)\n' "$(cat "$work/deepseek-xhigh-strict.exit")" >&2
+  exit 1
+fi
+printf 'DeepSeek xhigh strict arm PASS\n'
+run_deepseek_arm medium medium 0
+medium_notices=$((grep -o 'does not offer thinking level medium; using high instead' "$work/deepseek-medium.stderr" 2>/dev/null || true) | wc -l | tr -d ' ')
+if [[ "$(cat "$work/deepseek-medium.exit")" != "0" ]] || ! grep -Fq '"configId":"thinking","value":"high"' "$work/deepseek-medium.log.jsonl" || ! grep -q 'ACP deepseek OK' "$work/deepseek-medium.json" || ! grep -q 'medium' "$work/deepseek-medium.stderr" || [[ "$medium_notices" != "1" ]]; then
+  printf 'DeepSeek medium default arm failed (status %s)\n' "$(cat "$work/deepseek-medium.exit")" >&2
+  exit 1
+fi
+printf 'DeepSeek medium default arm PASS\n'
+run_deepseek_arm medium-strict medium 1
+if [[ -e "$work/deepseek-medium-strict.log.jsonl" ]] || grep -q '"dir":"prompt"' "$work/deepseek-medium-strict.log.jsonl" 2>/dev/null || ! grep -q 'medium' "$work/deepseek-medium-strict.json" "$work/deepseek-medium-strict.stderr" 2>/dev/null || ! grep -q 'high' "$work/deepseek-medium-strict.json" "$work/deepseek-medium-strict.stderr" 2>/dev/null || ! node -e 'const fs=require("node:fs");const text=fs.readFileSync(process.argv[1],"utf8");const level=process.argv[2];const value=process.argv[3];const errors=[];for(const line of text.split("\n")){if(!line.startsWith("{"))continue;try{const r=JSON.parse(line);if(r.type==="message_end"&&r.message&&r.message.errorMessage)errors.push(r.message.errorMessage);}catch{}}if(!errors.some((e)=>e.includes(level)&&e.includes(value)))process.exit(1);' "$work/deepseek-medium-strict.json" medium high 2>/dev/null; then
+  printf 'DeepSeek medium strict arm failed (status %s)\n' "$(cat "$work/deepseek-medium-strict.exit")" >&2
+  exit 1
+fi
+printf 'DeepSeek medium strict arm PASS\n'
+printf 'DeepSeek thinking boundary Check 5 PASS\n'

@@ -25,6 +25,7 @@ import {
   toolResultSpillDisclosure,
   unsupportedControlDisclosure,
   parkedProcessExitDisclosure,
+  thinkingClampedDisclosure,
   type DisclosureRecord,
 } from "../src/degradations.js";
 import * as degradationsModule from "../src/degradations.js";
@@ -1269,5 +1270,42 @@ describe("context-only usage_update populates totalTokens for Pi's context estim
         keepRecentTokens: 200,
       }),
     ).toBe(true);
+  });
+});
+
+describe("thinkingClampedDisclosure", () => {
+  it("is a screen disclosure naming the request, the sent level, and the offered levels", () => {
+    const disclosure = thinkingClampedDisclosure("deepseek-v4-1-flash-1017", "xhigh", "max", ["off", "low", "high", "max"]);
+    expect(disclosure.key).toBe("vibe-thinking-clamped:deepseek-v4-1-flash-1017");
+    expect(disclosure.surface).toBe("screen");
+    expect(disclosure.message).toContain("xhigh");
+    expect(disclosure.message).toContain("max");
+    expect(disclosure.message).toContain("off");
+    expect(disclosure.message).toContain("low");
+    expect(disclosure.message).toContain("high");
+    expect(disclosure.message).toContain("deepseek-v4-1-flash-1017");
+  });
+
+  it("notifies once per session while the ledger records every occurrence", () => {
+    const disclosure = thinkingClampedDisclosure("deepseek-v4-1-flash-1017", "xhigh", "max", ["off", "low", "high", "max"]);
+    const notified: string[] = [];
+    const ledger: DisclosureRecord[] = [];
+    emitDisclosure({ sessionId: "clamp-session", ...disclosure, notify: (m: string) => notified.push(m), recordDisclosure: (e: DisclosureRecord) => ledger.push(e) });
+    emitDisclosure({ sessionId: "clamp-session", ...disclosure, notify: (m: string) => notified.push(m), recordDisclosure: (e: DisclosureRecord) => ledger.push(e) });
+    expect(notified).toEqual([disclosure.message]);
+    expect(ledger).toHaveLength(2);
+    expect(ledger.every((e) => e.key === "vibe-thinking-clamped:deepseek-v4-1-flash-1017" && (e as any).surface === "screen")).toBe(true);
+  });
+
+  it("throws in strict mode while still recording the ledger entry", () => {
+    process.env[STRICT_ENV] = "1";
+    const disclosure = thinkingClampedDisclosure("deepseek-v4-1-flash-1017", "xhigh", "max", ["off", "low", "high", "max"]);
+    const ledger: DisclosureRecord[] = [];
+    const notified: string[] = [];
+    expect(() => emitDisclosure({ sessionId: "clamp-strict", ...disclosure, notify: (m: string) => notified.push(m), recordDisclosure: (e: DisclosureRecord) => ledger.push(e) })).toThrow(/xhigh/);
+    expect(notified).toEqual([]);
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]?.key).toBe("vibe-thinking-clamped:deepseek-v4-1-flash-1017");
+    delete process.env[STRICT_ENV];
   });
 });

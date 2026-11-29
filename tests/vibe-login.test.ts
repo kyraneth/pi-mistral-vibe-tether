@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { dirname, isAbsolute, join } from "node:path";
 import { AcpClient, CLIENT_CAPABILITIES, CLIENT_INFO } from "../src/acp-client.js";
 import { cliStatus, cliStatusLine, formatLoginAccountSummary, recordStatus, vibeBudgetWarning } from "../src/cli-status.js";
 import { parseAccountInfo, queryVibeAccountStatus } from "../src/cli-process.js";
@@ -26,8 +26,10 @@ import { STRICT_ENV, resetDisclosuresForTests } from "../src/degradations.js";
 import { stopHandoffBroker } from "../src/handoff-broker.js";
 import { takeStartupNotices } from "../src/startup-notices.js";
 import { LOGIN_WIDGET_KEY, runVibeLogin } from "../src/vibe-login.js";
-import { FALLBACK_MODELS } from "../src/catalog.js";
-import { cachedOrFallbackCatalog, readHostVibeCatalog } from "../src/model-discovery.js";
+import { vibeCatalog } from "../src/catalog.js";
+import { serializeVibeScope } from "../src/model-discovery.js";
+import { createModels, InMemoryModelsStore } from "@earendil-works/pi-ai";
+
 import extensionDefault from "../index.js";
 
 const tempDirs: string[] = [];
@@ -72,6 +74,33 @@ let configOptions = [
   { id: "model", currentValue: "ask", options: [{ value: "mistral-large-4-0" }] },
   { id: "thinking", currentValue: "low", options: [{ value: "low" }] },
 ];
+if (scenario === "acp-deepseek" || scenario === "write-host-deepseek" || scenario === "acp-deepseek-concurrent") {
+  configOptions = [
+    { id: "mode", currentValue: "ask", options: [{ value: "ask" }] },
+    { id: "agent", currentValue: "ask", options: [{ value: "pi" }, { value: "ask" }] },
+    { id: "model", currentValue: "deepseek-v4-1-flash-1017", options: [{ value: "deepseek-v4-1-flash-1017", name: "DeepSeek V4.1 Flash" }, { value: "zai-glm-5-3", name: "GLM 5.3" }] },
+    { id: "thinking", currentValue: "max", options: [{ value: "off" }, { value: "low" }, { value: "high" }, { value: "max" }] },
+  ];
+}
+function writeHostLoginWorkspace() {
+  try {
+    const home = process.env.VIBE_HOME || "";
+    if (!home) return;
+    const file = require("node:path").join(home, "model_catalog_cache.json");
+    let existing = {};
+    try { existing = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+    const now = Math.floor(Date.now() / 1000);
+    existing["loginWorkspace"] = {
+      stored_at_timestamp: now - 100,
+      payload: { models: [
+        { id: "deepseek-v4-1-flash-1017", label: "DeepSeek V4.1 Flash", provider: "mistral", max_context_length: 1048576, parameters: { reasoning: ["none", "low", "high", "max"], auto_compact_threshold: 400000 }, capabilities: { vision: true }, requires: null },
+        { id: "zai-glm-5-3", label: "GLM 5.3", provider: "mistral", max_context_length: 1048576, parameters: { reasoning: ["low", "high", "max"], auto_compact_threshold: 400000 }, capabilities: { vision: false }, requires: null },
+      ] },
+    };
+    fs.writeFileSync(file, JSON.stringify(existing));
+    log({ dir: "host-write" });
+  } catch {}
+}
 function accountResult() {
   const preview = "preview-secret-value-12345";
   if (scenario === "api-plan") return { status: "ready", plan: { kind: "api", name: "API", title: null }, plan_offer: null, api_key: { preview, scope: "workspace", access_scope: null }, budget: null };
@@ -156,6 +185,15 @@ rl.on("line", (line) => {
   }
   if (msg.method === "session/new") {
     log({ dir: "session/new", params });
+    if (scenario === "write-host-deepseek") writeHostLoginWorkspace();
+    if (scenario === "acp-deepseek-concurrent") {
+      const file = require("node:path").join(process.env.VIBE_HOME, "model_catalog_cache.json");
+      const existing = JSON.parse(fs.readFileSync(file, "utf8"));
+      existing.otherWorkspace.stored_at_timestamp = Math.floor(Date.now() / 1000);
+      fs.writeFileSync(file + ".other.tmp", JSON.stringify(existing));
+      fs.renameSync(file + ".other.tmp", file);
+      log({ dir: "other-workspace-host-write" });
+    }
     if (scenario === "no-session-new") {
       send({ jsonrpc: "2.0", id, error: { code: -32601, message: "method not found" } });
       return;
@@ -247,6 +285,7 @@ async function waitFor(predicate: () => boolean, timeoutMs = 5000): Promise<void
 
 afterEach(async () => {
   delete process.env[CLI_ENV];
+  delete process.env["PI_MISTRAL_VIBE_TETHER_APP_SERVER"];
   delete process.env.FAKE_LOGIN_SCENARIO;
   delete process.env.FAKE_LOGIN_LOG;
   delete process.env.STRICT_ENV;
@@ -267,6 +306,10 @@ afterEach(async () => {
   resetStatusForTests();
   resetLoginFaultForTests();
   resetDisclosuresForTests();
+  try {
+    const { setVibeCatalog } = await import("../src/catalog.js");
+    setVibeCatalog([]);
+  } catch { /* best effort */ }
   try {
     takeStartupNotices();
   } catch {
@@ -307,7 +350,7 @@ describe("vibe login delegated browser flow", () => {
     expect(init).toBeDefined();
     expect(init.clientCapabilities._meta["browser-auth-delegated"]).toBe(true);
     expect(init.cwd).not.toBe(hostVibeHomePath());
-    expect(init.cwd.startsWith(runtimeDir())).toBe(true);
+    expect([runtimeDir(), realpathSync(runtimeDir())].some((prefix) => init.cwd.startsWith(prefix))).toBe(true);
     expect(init.env.VIBE_HOME).toBe(hostVibeHomePath());
     expect(init.env.VIBE_ENABLE_MCP).toBe("false");
     expect(init.env.VIBE_ENABLE_UPDATE_CHECKS).toBe("false");
@@ -342,7 +385,7 @@ describe("vibe login delegated browser flow", () => {
     const entries = readFakeLog(fake.log);
     const inits = entries.filter((e: any) => e.dir === "initialize");
     expect(inits.length).toBeGreaterThan(0);
-    expect(inits[0].env.VIBE_HOME).toBe(customDir);
+    expect(inits[0].env.VIBE_HOME).toBe(realpathSync(customDir));
     expect(readFileSync(join(customDir, ".env"), "utf8")).toBe(HOST_SECRET_HYPHEN);
     const body = JSON.stringify(result) + JSON.stringify(entries);
     expect(body).not.toContain(HOST_SECRET_HYPHEN.trim());
@@ -373,7 +416,7 @@ describe("vibe login delegated browser flow", () => {
     try {
       expect((await runVibeLogin()).status).toBe("fallback");
       const boot = readFakeLog(fake.log).find((row) => row.dir === "boot");
-      expect(boot.vibeHome).toBe(process.env.VIBE_HOME);
+      expect(boot.vibeHome).toBe(realpathSync(process.env.VIBE_HOME!));
     } finally {
       for (const [key, value] of Object.entries(saved)) {
         if (value === undefined) delete process.env[key];
@@ -966,7 +1009,11 @@ describe("vibe login command surface", () => {
         if (!handlers.has(event)) handlers.set(event, []);
         handlers.get(event)!.push(handler);
       },
-      registerProvider: (id: string, config: any) => providers.push({ id, config }),
+      registerProvider: (...args: any[]) => {
+        const a = args[0];
+        if (typeof a === "object") providers.push({ id: a.id, provider: a, config: a });
+        else providers.push({ id: a, config: args[1] });
+      },
       registerCommand: (name: string, def: any) => commands.push({ name, def }),
       registerEntryRenderer: () => {},
       appendEntry: (entryType: string, data: any) => appended.push({ entryType, data }),
@@ -1046,7 +1093,7 @@ describe("vibe login command surface", () => {
       };
       await cmd.def.handler("", ctx);
       const boot = readFakeLog(fake.log).find((row) => row.dir === "boot");
-      expect(boot.vibeHome).toBe(vendor);
+      expect(boot.vibeHome).toBe(realpathSync(vendor));
     } finally {
       if (savings === undefined) delete process.env.VIBE_HOME;
       else process.env.VIBE_HOME = savings;
@@ -1274,7 +1321,11 @@ describe("looping VIBE_HOME symlink", () => {
     const commands: any[] = [];
     const pi: any = {
       on: () => {},
-      registerProvider: (id: string, config: any) => providers.push({ id, config }),
+      registerProvider: (...args: any[]) => {
+        const a = args[0];
+        if (typeof a === "object") providers.push({ id: a.id, provider: a, config: a });
+        else providers.push({ id: a, config: args[1] });
+      },
       registerCommand: (name: string, def: any) => commands.push({ name, def }),
       registerEntryRenderer: () => {},
       appendEntry: () => {},
@@ -1282,18 +1333,14 @@ describe("looping VIBE_HOME symlink", () => {
     return { pi, providers, commands };
   }
 
-  it("falls back to built-in models and still loads the extension when VIBE_HOME is a symlink loop", () => {
+  it("loads with no stored models, getModels returns empty, and still registers vibe-login when VIBE_HOME is a symlink loop", () => {
     const restore = setLoopingVibeHome();
     try {
-      expect(readHostVibeCatalog()).toBeUndefined();
-      expect(cachedOrFallbackCatalog()).toEqual({ source: "fallback", models: FALLBACK_MODELS });
       const { pi, providers, commands } = fakePiLoop();
       expect(() => extensionDefault(pi as any)).not.toThrow();
       const provider = providers.find((entry: any) => entry.id === "mistral-vibe");
       expect(provider).toBeDefined();
-      const ids = (provider.config.models as any[]).map((model: any) => model.id);
-      expect(ids).toContain("mistral-large-4-0");
-      expect(ids).toContain("mistral-medium-latest");
+      expect(provider.config.getModels()).toEqual([]);
       expect(commands.some((entry: any) => entry.name === "vibe-login")).toBe(true);
     } finally {
       restore();
@@ -1334,5 +1381,322 @@ describe("looping VIBE_HOME symlink", () => {
     } finally {
       restore();
     }
+  }, 30_000);
+});
+
+// Helpers for Option B login and status refresh tests: Pi model rows and
+// a fake vibe-app-server answering setup/status and config/read.
+const PROVIDER_ID = "mistral-vibe";
+
+function piModelFor(id: string, opts: { name?: string; supportsImages?: boolean; contextWindow?: number; maxTokens?: number; effortLevels?: readonly string[] } = {}): Record<string, unknown> {
+  const effort = opts.effortLevels ?? ["low", "medium", "high"];
+  const map: Record<string, string | null> = { off: null, minimal: null, low: null, medium: null, high: null, xhigh: null, max: null };
+  for (const level of effort) map[level] = level;
+  return {
+    id,
+    name: opts.name ?? id,
+    api: "mistral-vibe",
+    provider: PROVIDER_ID,
+    baseUrl: "pi-mistral-vibe-tether",
+    reasoning: effort.length > 0,
+    thinkingLevelMap: map,
+    input: opts.supportsImages === false ? ["text"] : ["text", "image"],
+    contextWindow: opts.contextWindow ?? 384_000,
+    maxTokens: opts.maxTokens ?? 262_144,
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  };
+}
+
+function appModel(alias: string, displayName: string, overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    alias,
+    displayName,
+    maxContextLength: 1_048_576,
+    autoCompactThreshold: 400_000,
+    supportsImages: true,
+    thinkingLevels: ["low", "medium", "high"],
+    requires: null,
+    source: "catalog",
+    ...overrides,
+  };
+}
+
+function appServerScriptLog(opts: { logPath: string; signedIn: boolean; models: unknown[] }): string {
+  const apiBase = "https://api.mistral.ai/v1";
+  const identity = { id: "acct-default", workspace: { id: "ws-default", name: "Workspace ws-default" }, organization: { id: "org-default", name: "Organization org-default" } };
+  return "#!/usr/bin/env node\n"
+    + "const fs = require(\"node:fs\");\n"
+    + "const { createInterface } = require(\"node:readline\");\n"
+    + "const logPath = " + JSON.stringify(opts.logPath) + ";\n"
+    + "const signedIn = " + (opts.signedIn ? "true" : "false") + ";\n"
+    + "const apiBase = " + JSON.stringify(apiBase) + ";\n"
+    + "const identity = " + JSON.stringify(identity) + ";\n"
+    + "const models = " + JSON.stringify(opts.models) + ";\n"
+    + "function log(entry){ try{ fs.appendFileSync(logPath, JSON.stringify(entry)+\"\\n\"); }catch{} }\n"
+    + "function send(obj){ log({dir:\"out\", msg:obj}); try{ process.stdout.write(JSON.stringify(obj)+\"\\n\"); }catch{} }\n"
+    + "const rl = createInterface({ input: process.stdin });\n"
+    + "rl.on(\"line\", (line)=>{\n"
+    + "  let msg; try{ msg=JSON.parse(line);}catch{ return; }\n"
+    + "  log({dir:\"in\", msg});\n"
+    + "  if(!msg.method) return;\n"
+    + "  if(msg.id===undefined||msg.id===null) return;\n"
+    + "  const id=msg.id;\n"
+    + "  if(msg.method===\"initialize\"){ send({jsonrpc:\"2.0\", id, result:{ protocolVersion:1, capabilities:{}, serverInfo:{name:\"vibe-app-server\", version:\"3.1.5\"} }}); }\n"
+    + "  else if(msg.method===\"setup/status\"){ if(signedIn) send({jsonrpc:\"2.0\", id, result:{ provider:{name:\"mistral\", apiBase}, hasApiKey:true, activeCredentialSource:\"env\", mistralActiveCredentialSource:\"env\" }}); else send({jsonrpc:\"2.0\", id, result:{ provider:{name:\"mistral\", apiBase}, hasApiKey:false, activeCredentialSource:null, mistralActiveCredentialSource:null }}); }\n"
+    + "  else if(msg.method===\"session/start\"){ send({jsonrpc:\"2.0\", id, result:{ state:{ session:{ id:\"sess-default\" } } }}); }\n"
+    + "  else if(msg.method===\"identity/read\"){ send({jsonrpc:\"2.0\", id, result:{ identity }}); }\n"
+    + "  else if(msg.method===\"config/read\"){ send({jsonrpc:\"2.0\", id, result:{ config: { models } }}); }\n"
+    + "  else { send({jsonrpc:\"2.0\", id, error:{code:-32601, message:\"unsupported \"+msg.method}}); }\n"
+    + "});\n"
+    + "process.on(\"SIGTERM\", ()=>process.exit(0));\n";
+}
+function loginDefaultEtag(): string {
+  return serializeVibeScope({ endpoint: "https://api.mistral.ai/v1", accountId: "acct-default", workspaceId: "ws-default", organizationId: "org-default" });
+}
+
+function installFakeAppServer(script: string): string {
+  const dir = freshDir("t-fake-app-");
+  const bin = join(dir, "vibe-app-server");
+  writeFileSync(bin, script);
+  chmodSync(bin, 0o755);
+  process.env["PI_MISTRAL_VIBE_TETHER_APP_SERVER"] = bin;
+  return bin;
+}
+
+function fakePiOptionB() {
+  const providers: any[] = [];
+  const commands: any[] = [];
+  const pi: any = {
+    on: () => {},
+    registerProvider: (...args: any[]) => {
+      const a = args[0];
+      if (typeof a === "object") providers.push({ id: a.id, provider: a, config: a });
+      else providers.push({ id: a, config: args[1] });
+    },
+    registerCommand: (name: string, def: any) => commands.push({ name, def }),
+    registerEntryRenderer: () => {},
+    appendEntry: () => {},
+  };
+  return { pi, providers, commands };
+}
+
+async function wireModels(providers: any[]) {
+  const store = new InMemoryModelsStore();
+  await store.write(PROVIDER_ID, {
+    models: [
+      piModelFor("deepseek-v4-1-flash-1017", { name: "DeepSeek V4.1 Flash", effortLevels: ["off", "low", "high", "max"] }),
+      piModelFor("mistral-large-4-0", { name: "Mistral Large 4.0", effortLevels: ["low", "medium", "high"] }),
+    ] as any,
+    checkedAt: Date.now(),
+    etag: loginDefaultEtag(),
+  });
+  const models = createModels({ modelsStore: store });
+  const provider = providers[0].provider;
+  models.setProvider(provider);
+  await models.refresh({ allowNetwork: false });
+  return { store, models, provider };
+}
+
+describe("vibe login catalog refresh", () => {
+  it("successful login forces a refresh that replaces the model store, shrinking on workspace switch", async () => {
+    writeHostLogin(HOST_SECRET_HYPHEN);
+    installFakeLogin("login-success");
+    const dir = freshDir("t-login-app-");
+    const logPath = join(dir, "frames.jsonl");
+    writeFileSync(logPath, "");
+    installFakeAppServer(appServerScriptLog({
+      logPath,
+      signedIn: true,
+      models: [appModel("mistral-large-4-0", "Mistral Large 4.0", { thinkingLevels: ["low", "medium", "high"] })],
+    }));
+    const { pi, providers, commands } = fakePiOptionB();
+    await extensionDefault(pi as any);
+    const { store, models, provider } = await wireModels(providers);
+    expect(provider.getModels().map((m: any) => m.id)).toContain("deepseek-v4-1-flash-1017");
+    const cmd = commands.find((c: any) => c.name === "vibe-login");
+    expect(cmd).toBeDefined();
+    const notes: Array<{ message: string; type: string }> = [];
+    const ctx: any = {
+      hasUI: true,
+      modelRegistry: models,
+      ui: {
+        notify: (message: string, type: string) => notes.push({ message, type }),
+        setWidget: () => {},
+        onTerminalInput: () => () => {},
+      },
+    };
+    const calls: any[] = [];
+    const origRefresh = models.refresh.bind(models);
+    (models as any).refresh = async (opts: any) => {
+      calls.push(opts);
+      return origRefresh(opts);
+    };
+    await cmd.def.handler("", ctx);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[0]).toMatchObject({ providers: ["mistral-vibe"], allowNetwork: true, force: true });
+    expect(calls[0].signal).toBeDefined();
+    expect(provider.getModels().map((m: any) => m.id)).toEqual(["mistral-large-4-0"]);
+    expect(vibeCatalog().map((s) => s.id)).toEqual(["mistral-large-4-0"]);
+    const stored = await store.read(PROVIDER_ID);
+    expect((stored?.models ?? []).map((m: any) => m.id)).toEqual(["mistral-large-4-0"]);
+  }, 30_000);
+
+  it("failed refresh after login clears stored models and warns", async () => {
+    writeHostLogin(HOST_SECRET_HYPHEN);
+    installFakeLogin("login-success");
+    const dir = freshDir("t-login-app-");
+    const logPath = join(dir, "frames.jsonl");
+    writeFileSync(logPath, "");
+    installFakeAppServer(appServerScriptLog({ logPath, signedIn: false, models: [] }));
+    const { pi, providers, commands } = fakePiOptionB();
+    await extensionDefault(pi as any);
+    const { store, models, provider } = await wireModels(providers);
+    const cmd = commands.find((c: any) => c.name === "vibe-login");
+    expect(cmd).toBeDefined();
+    const notes: Array<{ message: string; type: string }> = [];
+    const ctx: any = {
+      hasUI: true,
+      modelRegistry: models,
+      ui: {
+        notify: (message: string, type: string) => notes.push({ message, type }),
+        setWidget: () => {},
+        onTerminalInput: () => () => {},
+      },
+    };
+    await cmd.def.handler("", ctx);
+    expect(provider.getModels()).toEqual([]);
+    expect(await store.read(PROVIDER_ID)).toBeUndefined();
+    expect(notes.some((n) => n.type === "warning" && /catalog refresh failed/i.test(n.message))).toBe(true);
+    expect(notes.some((n) => /No Mistral Vibe models are currently available/i.test(n.message))).toBe(true);
+  }, 30_000);
+
+  it("fallback leaves the model store untouched", async () => {
+    writeHostLogin(HOST_SECRET_HYPHEN);
+    installFakeLogin("no-delegated");
+    const { pi, providers, commands } = fakePiOptionB();
+    await extensionDefault(pi as any);
+    const { store, models } = await wireModels(providers);
+    const cmd = commands.find((c: any) => c.name === "vibe-login");
+    expect(cmd).toBeDefined();
+    const ctx: any = {
+      hasUI: true,
+      modelRegistry: models,
+      ui: {
+        notify: () => {},
+        setWidget: () => {},
+        onTerminalInput: () => () => {},
+      },
+    };
+    await cmd.def.handler("", ctx);
+    const stored = await store.read(PROVIDER_ID);
+    expect([...(stored?.models ?? []).map((m: any) => m.id)].sort()).toEqual(["deepseek-v4-1-flash-1017", "mistral-large-4-0"].sort());
+  }, 30_000);
+
+  it("pre-persist cancellation leaves the model store untouched", async () => {
+    writeHostLogin(HOST_SECRET_HYPHEN);
+    const fake = installFakeLogin("cancel-complete");
+    const { pi, providers, commands } = fakePiOptionB();
+    await extensionDefault(pi as any);
+    const { store, models } = await wireModels(providers);
+    const cmd = commands.find((c: any) => c.name === "vibe-login");
+    expect(cmd).toBeDefined();
+    const notes: Array<{ message: string; type: string }> = [];
+    let inputHandler: any;
+    const ctx: any = {
+      hasUI: true,
+      modelRegistry: models,
+      ui: {
+        notify: (message: string, type: string) => notes.push({ message, type }),
+        setWidget: () => {},
+        onTerminalInput: (handler: any) => {
+          inputHandler = handler;
+          return () => {};
+        },
+      },
+    };
+    const cmdPromise: Promise<void> = cmd.def.handler("", ctx);
+    await waitFor(() => readFakeLog(fake.log).some((e: any) => e.dir === "authenticate" && e.params?._meta?.action === "complete"));
+    inputHandler("\x03");
+    await cmdPromise;
+    const stored = await store.read(PROVIDER_ID);
+    expect([...(stored?.models ?? []).map((m: any) => m.id)].sort()).toEqual(["deepseek-v4-1-flash-1017", "mistral-large-4-0"].sort());
+  }, 30_000);
+});
+
+describe("vibe status signed-out and refresh", () => {
+  it("not signed in notifies to run vibe-login and notes no models are available when the catalog is empty", async () => {
+    const { pi, commands } = fakePiOptionB();
+    await extensionDefault(pi as any);
+    const cmd = commands.find((c: any) => c.name === "vibe-status");
+    expect(cmd).toBeDefined();
+    expect(vibeCatalog()).toEqual([]);
+    const notes: Array<{ message: string; type: string }> = [];
+    const ctx: any = {
+      hasUI: true,
+      ui: { notify: (message: string, type: string) => notes.push({ message, type }) },
+    };
+    await cmd.def.handler("", ctx);
+    expect(notes.some((n) => /Mistral Vibe is not signed in/i.test(n.message) && /Run \/vibe-login to sign in/i.test(n.message))).toBe(true);
+    expect(notes.some((n) => /No Mistral Vibe models are available until you sign in/i.test(n.message))).toBe(true);
+  }, 30_000);
+
+  it("status refresh forces a refresh that updates the model store", async () => {
+    writeHostLogin(HOST_SECRET_HYPHEN);
+    const dir = freshDir("t-status-app-");
+    const logPath = join(dir, "frames.jsonl");
+    writeFileSync(logPath, "");
+    installFakeAppServer(appServerScriptLog({
+      logPath,
+      signedIn: true,
+      models: [
+        appModel("deepseek-v4-1-flash-1017", "DeepSeek V4.1 Flash", { thinkingLevels: ["none", "low", "high", "max"] }),
+        appModel("mistral-large-4-0", "Mistral Large 4.0", { thinkingLevels: ["low", "medium", "high"] }),
+      ],
+    }));
+    const { pi, providers, commands } = fakePiOptionB();
+    await extensionDefault(pi as any);
+    const { store, models, provider } = await wireModels(providers);
+    const cmd = commands.find((c: any) => c.name === "vibe-status");
+    expect(cmd).toBeDefined();
+    const notes: Array<{ message: string; type: string }> = [];
+    const ctx: any = {
+      hasUI: true,
+      modelRegistry: models,
+      ui: { notify: (message: string, type: string) => notes.push({ message, type }) },
+    };
+    const calls: any[] = [];
+    const origRefresh = models.refresh.bind(models);
+    (models as any).refresh = async (opts: any) => {
+      calls.push(opts);
+      return origRefresh(opts);
+    };
+    await cmd.def.handler("refresh", ctx);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[0]).toMatchObject({ providers: ["mistral-vibe"], allowNetwork: true, force: true });
+    expect(provider.getModels().map((m: any) => m.id)).toContain("deepseek-v4-1-flash-1017");
+    const stored = await store.read(PROVIDER_ID);
+    expect((stored?.models ?? []).map((m: any) => m.id)).toContain("deepseek-v4-1-flash-1017");
+    expect(notes.some((n) => /catalog refreshed/i.test(n.message))).toBe(true);
+  }, 30_000);
+
+  it("status refresh reports signed-out cleanly and clears the store", async () => {
+    const dir = freshDir("t-status-app-");
+    const logPath = join(dir, "frames.jsonl");
+    writeFileSync(logPath, "");
+    installFakeAppServer(appServerScriptLog({ logPath, signedIn: false, models: [] }));
+    const { pi, providers, commands } = fakePiOptionB();
+    await extensionDefault(pi as any);
+    const { store, models } = await wireModels(providers);
+    const cmd = commands.find((c: any) => c.name === "vibe-status");
+    expect(cmd).toBeDefined();
+    const notes: Array<{ message: string; type: string }> = [];
+    const ctx: any = {
+      hasUI: true,
+      modelRegistry: models,
+      ui: { notify: (message: string, type: string) => notes.push({ message, type }) },
+    };
+    await cmd.def.handler("refresh", ctx);
+    expect(await store.read(PROVIDER_ID)).toBeUndefined();
+    expect(notes.some((n) => /catalog refresh failed/i.test(n.message))).toBe(true);
   }, 30_000);
 });

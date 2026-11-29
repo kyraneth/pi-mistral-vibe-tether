@@ -15,9 +15,7 @@ import {
   DATA_DIR_ENV,
   SOURCE_VIBE_HOME_ENV,
   VENDOR_VIBE_HOME_ENV,
-  catalogCachePath,
   existingSessionDir,
-  hostCatalogCachePath,
   hostLoginPath,
   hostVibeHomePath,
   normalizeVibeHomePath,
@@ -150,7 +148,7 @@ describe("tether data directory", () => {
   });
 
   it("resolves the official CLI state home", () => {
-    expect(hostVibeHomePath()).toBe(process.env[SOURCE_VIBE_HOME_ENV]);
+    expect(hostVibeHomePath()).toBe(realpathSync(process.env[SOURCE_VIBE_HOME_ENV]!));
     delete process.env[SOURCE_VIBE_HOME_ENV];
     expect(hostVibeHomePath()).toBe(join(homedir(), ".vibe"));
   });
@@ -158,14 +156,14 @@ describe("tether data directory", () => {
   it("prefers the tether override over the vendor VIBE_HOME", () => {
     const vendor = freshDir("t-vendor-");
     process.env[VENDOR_VIBE_HOME_ENV] = vendor;
-    expect(hostVibeHomePath()).toBe(resolve(process.env[SOURCE_VIBE_HOME_ENV]!));
+    expect(hostVibeHomePath()).toBe(realpathSync(resolve(process.env[SOURCE_VIBE_HOME_ENV]!)));
   });
 
   it("prefers the vendor VIBE_HOME over the default home", () => {
     const vendor = freshDir("t-vendor-");
     delete process.env[SOURCE_VIBE_HOME_ENV];
     process.env[VENDOR_VIBE_HOME_ENV] = vendor;
-    expect(hostVibeHomePath()).toBe(vendor);
+    expect(hostVibeHomePath()).toBe(realpathSync(vendor));
   });
 
   it("expands tilde homes", () => {
@@ -180,21 +178,21 @@ describe("tether data directory", () => {
     try {
       delete process.env[SOURCE_VIBE_HOME_ENV];
       process.env[VENDOR_VIBE_HOME_ENV] = "relative-vibe-home";
-      expect(hostVibeHomePath()).toBe(join(caller, "relative-vibe-home"));
-      expect(normalizeVibeHomePath("relative-vibe-home")).toBe(join(caller, "relative-vibe-home"));
+      expect(hostVibeHomePath()).toBe(join(realpathSync(caller), "relative-vibe-home"));
+      expect(normalizeVibeHomePath("relative-vibe-home")).toBe(join(realpathSync(caller), "relative-vibe-home"));
     } finally {
       process.chdir(originalCwd);
     }
   });
 
-  it("points at the official login file and catalog cache it never reads", () => {
+  it("points at the official login file it never reads", () => {
     expect(hostLoginPath()).toBe(join(hostVibeHomePath(), ".env"));
-    expect(hostCatalogCachePath()).toBe(join(hostVibeHomePath(), "model_catalog_cache.json"));
   });
 
-  it("keeps the discovered catalog cache inside the private home", () => {
-    expect(catalogCachePath()).toBe(join(tetherDataDir(), "catalog-cache.json"));
-    expect(catalogCachePath().startsWith(tetherDataDir())).toBe(true);
+  it("exports no private catalog cache helpers", async () => {
+    const dataDir = await import("../src/data-dir.js");
+    expect("catalogCachePath" in dataDir).toBe(false);
+    expect("hostCatalogCachePath" in dataDir).toBe(false);
   });
 });
 
@@ -432,7 +430,7 @@ describe("stat-only login handoff", () => {
     const verify = await linkHostLogin(vibeHome);
     const link = join(vibeHome, ".env");
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
-    expect(readlinkSync(link)).toBe(join(hostHome, ".env"));
+    expect(readlinkSync(link)).toBe(realpathSync(join(hostHome, ".env")));
 
     const result = await verify();
     expect(result.before.inode).toBe(String(statSync(join(hostHome, ".env")).ino));
@@ -558,12 +556,12 @@ describe("stat-only login handoff", () => {
     const { hostHome, vibeHome } = arrangeHostLogin();
     await linkHostLogin(vibeHome);
     const linkStat = lstatSync(join(vibeHome, ".env"));
-    expect(linkStat.size).toBe(join(hostHome, ".env").length);
+    expect(linkStat.size).toBe(realpathSync(join(hostHome, ".env")).length);
   });
 
   it("keeps the link target inside the host home, not the private tree", () => {
     const { hostHome, vibeHome } = arrangeHostLogin();
-    expect(hostLoginPath()).toBe(join(hostHome, ".env"));
+    expect(hostLoginPath()).toBe(realpathSync(join(hostHome, ".env")));
     expect(hostLoginPath().startsWith(vibeHome)).toBe(false);
   });
 

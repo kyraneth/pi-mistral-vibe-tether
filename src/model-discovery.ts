@@ -1,324 +1,630 @@
 /**
  * Which models the installed build offers this login, learned from the server.
  *
- * The official client keeps its model catalog in `model_catalog_cache.json`.
- * The tether reads that non-secret cache first, then falls back to one short
- * ACP handshake (no prompt, no tokens, the login linked by reference only),
- * and finally to the built-in offline models. The discovered answer is kept
- * in the tether's private cache so later starts stay instant.
+ * Zero hardcoded built-in models. The catalog is rebuilt dynamically from:
+ * - Pi's persisted `models-store.json` (startup seed, read-only), and
+ * - Vibe 3.1.5 `vibe-app-server` `config/read` (the account catalog), queried
+ *   by `queryVibeCatalog` and published through the native `createProvider`
+ *   `refreshModels` hook, which Pi persists into `models-store.json`.
+ * The tether keeps no private catalog cache of its own.
  */
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, constants, fstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { dirname, join } from "node:path";
-import { AcpClient, CLIENT_CAPABILITIES, CLIENT_INFO } from "./acp-client.js";
+import { join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { createProvider, type Model } from "@earendil-works/pi-ai";
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { AcpClient, CLIENT_INFO } from "./acp-client.js";
 import {
-  FALLBACK_MODELS,
-  MISTRAL_LIST_COSTS,
-  VIBE_EFFORTS,
-  modelsFromConfigOptions,
-  parseVibeCatalogCache,
+  modelsFromAppServerConfig,
   setVibeCatalog,
-  vibeCatalog,
-  type VibeEffort,
+  specsFromPiModels,
+  vibeModels,
   type VibeModelSpec,
 } from "./catalog.js";
-import { catalogCachePath, hostCatalogCachePath } from "./data-dir.js";
-import { linkHostLogin } from "./login.js";
-import { forceKillProcess, spawnAcpProbe } from "./process-manager.js";
+import { hostVibeHomePath, normalizeVibeHomePath } from "./data-dir.js";
+import { recordStatus } from "./cli-status.js";
+import { PROVIDER_ID } from "./event-bridge.js";
+import { forceKillProcess, resolveAppServer, spawnVibeAppServer } from "./process-manager.js";
+import { streamViaAcp } from "./provider.js";
 import { runtimeDir } from "./runtime-dir.js";
-import { stageProbeVibeHome } from "./vibe-config.js";
+import { retireParkedCliProcessesOutsideScope } from "./cli-process.js";
 
-const CACHE_VERSION = 1;
+export const VIBE_SCOPE_ETAG_PREFIX = "vibe-scope:v1:";
 
-export type CatalogAuthority = "authoritative" | "partial";
+export const DEFAULT_MISTRAL_API_BASE = "https://api.mistral.ai/v1";
 
-/** One cached spec as plain JSON, with the windows the server actually used. */
-function toCachedSpec(spec: VibeModelSpec): Record<string, unknown> {
-  return {
-    id: spec.id,
-    name: spec.name,
-    rawContextWindow: spec.rawContextWindow,
-    vibeAutoCompactThreshold: spec.vibeAutoCompactThreshold,
-    contextWindow: spec.contextWindow,
-    maxTokens: spec.maxTokens,
-    supportsImages: spec.supportsImages,
-    effortLevels: [...spec.effortLevels],
-    cost: { ...spec.cost },
-    costKnown: typeof spec.costKnown === "boolean" ? spec.costKnown : Object.hasOwn(MISTRAL_LIST_COSTS, spec.id),
-  };
+export interface VibeCatalogScope {
+  endpoint: string;
+  accountId: string;
+  workspaceId: string | null;
+  organizationId: string | null;
 }
 
-function parseCachedSpec(entry: unknown): VibeModelSpec | undefined {
-  const raw = (entry ?? {}) as Record<string, any>;
-  if (typeof raw.id !== "string" || raw.id.length === 0) return undefined;
-  const numbers = ["rawContextWindow", "vibeAutoCompactThreshold", "contextWindow", "maxTokens"];
-  for (const key of numbers) {
-    if (typeof raw[key] !== "number" || !Number.isFinite(raw[key])) return undefined;
+export function normalizeEndpoint(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return undefined;
+  const stripped = trimmed.replace(/\/+$/, "");
+  if (stripped.length === 0) return undefined;
+  return stripped;
+}
+
+export function nonEmptyString(raw: unknown): string | undefined {
+  if (typeof raw !== "string") return undefined;
+  const trimmed = raw.trim();
+  if (trimmed.length === 0) return undefined;
+  return trimmed;
+}
+
+export function serializeVibeScope(scope: VibeCatalogScope): string {
+  const endpoint = normalizeEndpoint(scope.endpoint);
+  if (endpoint === undefined) throw new TypeError("Vibe catalog scope endpoint must be non-empty");
+  return (
+    VIBE_SCOPE_ETAG_PREFIX +
+    JSON.stringify({
+      endpoint,
+      accountId: scope.accountId,
+      workspaceId: scope.workspaceId ?? null,
+      organizationId: scope.organizationId ?? null,
+    })
+  );
+}
+
+export function parseVibeScope(etag: unknown): VibeCatalogScope | undefined {
+  if (typeof etag !== "string") return undefined;
+  if (!etag.startsWith(VIBE_SCOPE_ETAG_PREFIX)) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(etag.slice(VIBE_SCOPE_ETAG_PREFIX.length));
+  } catch {
+    return undefined;
   }
-  if (typeof raw.supportsImages !== "boolean") return undefined;
-  if (!Array.isArray(raw.effortLevels)) return undefined;
-  const effortLevels = raw.effortLevels.filter((level: unknown): level is string => typeof level === "string");
-  if (effortLevels.length !== raw.effortLevels.length) return undefined;
-  const cost = (raw.cost ?? {}) as Record<string, any>;
-  const costNumbers: Record<string, number> = {};
-  for (const key of ["input", "output", "cacheRead", "cacheWrite"]) {
-    if (typeof cost[key] !== "number" || !Number.isFinite(cost[key])) return undefined;
-    costNumbers[key] = cost[key];
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
+  const record = parsed as Record<string, unknown>;
+  const endpoint = normalizeEndpoint(record.endpoint);
+  if (endpoint === undefined) return undefined;
+  const accountId = nonEmptyString(record.accountId);
+  if (accountId === undefined) return undefined;
+  let workspaceId: string | null;
+  if (record.workspaceId === null) {
+    workspaceId = null;
+  } else {
+    const value = nonEmptyString(record.workspaceId);
+    if (value === undefined) return undefined;
+    workspaceId = value;
   }
-  return {
-    id: raw.id as string,
-    name: typeof raw.name === "string" && raw.name.length > 0 ? raw.name : (raw.id as string),
-    rawContextWindow: raw.rawContextWindow as number,
-    vibeAutoCompactThreshold: raw.vibeAutoCompactThreshold as number,
-    contextWindow: raw.contextWindow as number,
-    maxTokens: raw.maxTokens as number,
-    supportsImages: raw.supportsImages as boolean,
-    effortLevels: effortLevels as VibeModelSpec["effortLevels"],
-    cost: costNumbers as VibeModelSpec["cost"],
-    costKnown:
-      typeof raw.costKnown === "boolean"
-        ? (raw.costKnown as boolean)
-        : Object.hasOwn(MISTRAL_LIST_COSTS, raw.id as string),
-  };
+  let organizationId: string | null;
+  if (record.organizationId === null) {
+    organizationId = null;
+  } else {
+    const value = nonEmptyString(record.organizationId);
+    if (value === undefined) return undefined;
+    organizationId = value;
+  }
+  return { endpoint, accountId, workspaceId, organizationId };
+}
+
+let activeCatalogScope: VibeCatalogScope | undefined;
+
+export function getActiveCatalogScope(): VibeCatalogScope | undefined {
+  return activeCatalogScope ? { ...activeCatalogScope } : undefined;
+}
+
+export function setActiveCatalogScope(scope: VibeCatalogScope | undefined): void {
+  activeCatalogScope = scope ? { ...scope } : undefined;
+}
+
+export function scopeFromIdentityPayload(payload: unknown, endpoint: unknown): VibeCatalogScope | undefined {
+  const normalizedEndpoint = normalizeEndpoint(endpoint);
+  if (!normalizedEndpoint) return undefined;
+  if (payload === null || typeof payload !== "object") return undefined;
+  const raw = (payload as Record<string, unknown>).identity;
+  const identity = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : (payload as Record<string, unknown>);
+  const accountId = nonEmptyString(identity.id);
+  if (!accountId) return undefined;
+  const ws = identity.workspace;
+  const workspaceId = ws && typeof ws === "object" ? (nonEmptyString((ws as Record<string, unknown>).id) ?? null) : null;
+  const org = identity.organization;
+  const organizationId = org && typeof org === "object" ? (nonEmptyString((org as Record<string, unknown>).id) ?? null) : null;
+  return { endpoint: normalizedEndpoint, accountId, workspaceId, organizationId };
+}
+
+export function scopesEqual(
+  a: VibeCatalogScope | undefined,
+  b: VibeCatalogScope | undefined,
+): boolean {
+  if (a === undefined || b === undefined) return false;
+  return (
+    a.endpoint === b.endpoint &&
+    a.accountId === b.accountId &&
+    a.workspaceId === b.workspaceId &&
+    a.organizationId === b.organizationId
+  );
 }
 
 /**
- * The cached catalog with how complete it was when written. Existing
- * caches without an `authority` field read as `partial`, the safe default.
+ * Read one regular file without ever following a symlinked leaf: the open
+ * uses NOFOLLOW and the descriptor must be a regular file, so a path that
+ * points at a credential file through a symlink is refused instead of being
+ * opened. A symlinked home directory still works, since only the leaf is
+ * checked.
  */
-export function readCachedCatalogWithAuthority(
-  path = catalogCachePath(),
-): { models: VibeModelSpec[]; authority: CatalogAuthority } | undefined {
+export function readRegularFileNoFollow(filePath: string): string | undefined {
+  let fd: number | undefined;
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf-8")) as {
-      version?: unknown;
-      models?: unknown;
-      authority?: unknown;
+    fd = openSync(filePath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+    if (!fstatSync(fd).isFile()) return undefined;
+    return readFileSync(fd, "utf-8");
+  } catch {
+    return undefined;
+  } finally {
+    if (fd !== undefined) {
+      try { closeSync(fd); } catch { /* already closed */ }
+    }
+  }
+}
+
+/** Own-provider chat models from untrusted model data (stored or persisted). */
+export function ownPiModels(models: readonly unknown[], providerId: string = PROVIDER_ID): Model<any>[] {
+  if (!Array.isArray(models)) return [];
+  const seen = new Set<string>();
+  const out: Model<any>[] = [];
+  for (const entry of models) {
+    const m = (entry ?? {}) as Record<string, any>;
+    if (m.provider !== providerId) continue;
+    if (typeof m.id !== "string" || m.id.length === 0) continue;
+    if (m.type !== undefined && m.type !== "chat") continue;
+    if (seen.has(m.id)) continue;
+    seen.add(m.id);
+    out.push(entry as Model<any>);
+  }
+  return out;
+}
+
+function readStartupSnapshot(agentDir: string): { specs: VibeModelSpec[]; scope: VibeCatalogScope | undefined } {
+  try {
+    const text = readRegularFileNoFollow(join(agentDir, "models-store.json"));
+    if (text === undefined) return { specs: [], scope: undefined };
+    const parsed = JSON.parse(text.replace(/^\uFEFF/, ""));
+    const entry = parsed?.[PROVIDER_ID];
+    const scope = parseVibeScope(entry?.etag);
+    if (scope === undefined) return { specs: [], scope: undefined };
+    const models = entry?.models;
+    return {
+      specs: specsFromPiModels(ownPiModels(Array.isArray(models) ? (models as unknown[]) : [])),
+      scope,
     };
-    if (parsed.version !== CACHE_VERSION || !Array.isArray(parsed.models)) return undefined;
-    const specs = parsed.models
-      .map(parseCachedSpec)
-      .filter((spec): spec is VibeModelSpec => spec !== undefined);
-    if (specs.length === 0) return undefined;
-    const authority: CatalogAuthority =
-      parsed.authority === "authoritative" ? "authoritative" : "partial";
-    return { models: specs, authority };
   } catch {
-    return undefined;
-  }
-}
-
-/** The catalog the last session advertised, or nothing if the cache is unusable. */
-export function readCachedCatalog(path = catalogCachePath()): VibeModelSpec[] | undefined {
-  return readCachedCatalogWithAuthority(path)?.models;
-}
-
-/** Keep the discovered catalog for the next start. Failing to write is not fatal. */
-export function writeCachedCatalog(
-  models: readonly VibeModelSpec[],
-  path = catalogCachePath(),
-  authority: CatalogAuthority = "partial",
-): void {
-  const payload = {
-    version: CACHE_VERSION,
-    source: "vibe-acp session/new",
-    authority,
-    models: models.map(toCachedSpec),
-  };
-  try {
-    mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
-    const temporary = `${path}.tmp`;
-    writeFileSync(temporary, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
-    renameSync(temporary, path);
-  } catch {
-    /* a cache that cannot be written costs one probe on the next start */
-  }
-}
-
-/** Read the official host catalog cache (model ids and limits only, no credentials). */
-export function readHostVibeCatalog(path?: string): VibeModelSpec[] | undefined {
-  try {
-    const resolved = path ?? hostCatalogCachePath();
-    const parsed = JSON.parse(readFileSync(resolved, "utf-8")) as unknown;
-    const specs = parseVibeCatalogCache(parsed);
-    return specs.length > 0 ? specs : undefined;
-  } catch {
-    return undefined;
+    return { specs: [], scope: undefined };
   }
 }
 
 /**
- * The best catalog without spawning anything: the private cache, else the
- * official host cache, else the built-ins.
+ * Startup seed: Pi's persisted model store, read-only, restored to specs.
+ * Never throws, never writes, and never follows a symlinked leaf (a
+ * symlinked `models-store.json` reads as empty rather than dereferencing
+ * it). A stored list is restored only when its entry carries a valid
+ * scope etag; unscoped or invalid entries fail closed.
  */
-export function cachedOrFallbackCatalog(): {
-  models: readonly VibeModelSpec[];
-  source: "cache" | "host" | "fallback";
-} {
-  const cached = readCachedCatalog();
-  if (cached) return { models: cached, source: "cache" };
-  const host = readHostVibeCatalog();
-  if (host) return { models: host, source: "host" };
-  return { models: FALLBACK_MODELS, source: "fallback" };
+export function readStartupModels(agentDir: string = getAgentDir()): VibeModelSpec[] {
+  return readStartupSnapshot(agentDir).specs;
 }
 
-/** A cold catalog discovery also observes capabilities from its initialize. */
-export async function probeStartup(
-  discoverCatalog: boolean,
-  options?: { signal?: AbortSignal },
-): Promise<{ models: VibeModelSpec[]; image?: boolean; authority: CatalogAuthority }> {
-  let proc: ReturnType<typeof spawnAcpProbe> | undefined;
-  let client: AcpClient | undefined;
-  let image: boolean | undefined;
-  let probeHome: string | undefined;
+export type VibeCatalogQueryResult =
+  | { status: "unavailable"; reason: string }
+  | { status: "error"; reason: string }
+  | { status: "signed_out"; serverVersion?: string }
+  | { status: "unverified_scope"; reason: string; serverVersion?: string }
+  | { status: "catalog_failed"; scope: VibeCatalogScope; models: VibeModelSpec[]; reason: string; serverVersion?: string }
+  | { status: "ok"; models: VibeModelSpec[]; complete: true; scope: VibeCatalogScope; serverVersion?: string };
+
+/**
+ * Query the Vibe account model catalog through `vibe-app-server`
+ * (`initialize` -> `initialized` -> `setup/status` -> `config/read`,
+ * plus `session/start` -> `identity/read` on the same child to attest
+ * account, workspace and endpoint scope).
+ * Never throws for expected probe failures: `unavailable`, `signed_out`,
+ * `unverified_scope`, `catalog_failed` and `error` results carry the
+ * honest reason instead.
+ */
+export async function queryVibeCatalog(options?: {
+  sourceVibeHome?: string;
+  refresh?: boolean;
+  signal?: AbortSignal;
+}): Promise<VibeCatalogQueryResult> {
+  const signal = options?.signal;
+  let appServer: string | undefined;
   try {
-    probeHome = join(runtimeDir(), `probe-${randomUUID().slice(0, 8)}`);
-    await stageProbeVibeHome(probeHome);
-    // Only session/new needs authentication. Initialize is local.
-    if (discoverCatalog) await linkHostLogin(probeHome);
-    proc = spawnAcpProbe(probeHome);
+    appServer = resolveAppServer();
+  } catch (error) {
+    return { status: "error", reason: error instanceof Error ? error.message : String(error) };
+  }
+  if (!appServer) return { status: "unavailable", reason: "vibe-app-server not found" };
+  let sourceVibeHome: string;
+  try {
+    sourceVibeHome = options?.sourceVibeHome ? normalizeVibeHomePath(options.sourceVibeHome) : hostVibeHomePath();
+  } catch (error) {
+    return { status: "error", reason: error instanceof Error ? error.message : String(error) };
+  }
+  const probeCwd = join(runtimeDir(), `catalog-probe-${randomUUID().slice(0, 8)}`);
+  let proc: ReturnType<typeof spawnVibeAppServer> | undefined;
+  let client: AcpClient | undefined;
+  try {
+    mkdirSync(probeCwd, { recursive: true, mode: 0o700 });
+    proc = spawnVibeAppServer({ cwd: probeCwd, vibeHome: sourceVibeHome, signal });
     client = new AcpClient(proc, {
       onUpdate() {},
-      onPermissionRequest: () => ({ outcome: "denied" }),
+      onPermissionRequest: () => ({ outcome: "denied" as const }),
       onDiagnostic() {},
-    });
+    }, { disableDump: true });
     const initialized = await client.request(
       "initialize",
       {
-        protocolVersion: 1,
-        clientCapabilities: CLIENT_CAPABILITIES,
-        clientInfo: CLIENT_INFO,
+        clientInfo: { name: CLIENT_INFO.name, version: CLIENT_INFO.version },
+        capabilities: {},
       },
-      { signal: options?.signal },
+      { signal },
     );
-    image = initialized?.agentCapabilities?.promptCapabilities?.image === true;
-    const opened = discoverCatalog
-      ? await client.request("session/new", { cwd: join(probeHome, "workspace"), mcpServers: [] }, { signal: options?.signal })
-      : undefined;
-    const configOptions = opened?.configOptions;
-    return { image, authority: "partial" as CatalogAuthority, models: opened ? modelsFromConfigOptions(configOptions, vibeCatalog()) : [] };
-  } catch {
-    return { image, authority: "partial" as CatalogAuthority, models: [] };
+    const serverVersion = typeof initialized?.serverInfo?.version === "string" ? initialized.serverInfo.version : undefined;
+    client.notify("initialized", {});
+    const setup = await client.request("setup/status", { provider: "mistral" }, { signal });
+    const signedIn =
+      setup?.hasApiKey === true ||
+      nonEmptyString(setup?.activeCredentialSource) !== undefined ||
+      nonEmptyString(setup?.mistralActiveCredentialSource) !== undefined;
+    if (!signedIn) return { status: "signed_out", serverVersion };
+    const endpoint = normalizeEndpoint(setup?.mistralProvider?.apiBase ?? setup?.provider?.apiBase);
+    let models: VibeModelSpec[] = [];
+    let complete = false;
+    let configReadError: string | undefined;
+    try {
+      const read = await client.request(
+        "config/read",
+        { cwd: probeCwd, refreshModelCatalog: options?.refresh === true },
+        { signal },
+      );
+      const parsed = modelsFromAppServerConfig(read?.config);
+      models = parsed.models;
+      complete = parsed.complete;
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      configReadError = error instanceof Error ? error.message : String(error);
+      models = [];
+      complete = false;
+    }
+    let scope: VibeCatalogScope | undefined;
+    try {
+      const started = await client.request(
+        "session/start",
+        { kind: "ephemeral", agentConfig: { cwd: probeCwd, enabledTools: [] } },
+        { signal },
+      );
+      const sessionId = nonEmptyString(started?.state?.session?.id) ?? nonEmptyString(started?.session?.id);
+      if (sessionId) {
+        const identResp = await client.request("identity/read", { sessionId }, { signal });
+        scope = scopeFromIdentityPayload(identResp, endpoint);
+      }
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      scope = undefined;
+    }
+    if (!scope) {
+      return {
+        status: "unverified_scope",
+        reason: "Mistral Vibe could not verify the signed-in account, workspace, and endpoint scope. Run /vibe-login to sign in.",
+        serverVersion,
+      };
+    }
+    if (configReadError || !complete || models.length === 0) {
+      return {
+        status: "catalog_failed",
+        scope,
+        models,
+        reason: configReadError ?? "Mistral Vibe returned only local fallback models (account catalog not fetched).",
+        serverVersion,
+      };
+    }
+    return { status: "ok", models, complete: true, scope, serverVersion };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { status: "error", reason: error instanceof Error ? error.message : String(error) };
   } finally {
-    client?.dispose();
+    try { client?.dispose(); } catch { /* already disposed */ }
     await forceKillProcess(proc);
-    if (probeHome) await rm(probeHome, { recursive: true, force: true }).catch(() => {});
+    await rm(probeCwd, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+export type VibeScopeAttestationResult =
+  | { status: "ok"; scope: VibeCatalogScope; serverVersion?: string }
+  | { status: "signed_out"; serverVersion?: string }
+  | { status: "unverified"; reason: string; serverVersion?: string }
+  | { status: "unavailable"; reason: string }
+  | { status: "error"; reason: string };
+
+/**
+ * Attest the signed-in account scope through `vibe-app-server`
+ * (`initialize` -> `initialized` -> `setup/status`, plus
+ * `session/start` -> `identity/read` on the same child).
+ * Never throws for expected probe failures except on abort.
+ */
+export async function attestVibeScope(options?: {
+  sourceVibeHome?: string;
+  signal?: AbortSignal;
+}): Promise<VibeScopeAttestationResult> {
+  const signal = options?.signal;
+  let appServer: string | undefined;
+  try {
+    appServer = resolveAppServer();
+  } catch (error) {
+    return { status: "error", reason: error instanceof Error ? error.message : String(error) };
+  }
+  if (!appServer) return { status: "unavailable", reason: "vibe-app-server not found" };
+  let sourceVibeHome: string;
+  try {
+    sourceVibeHome = options?.sourceVibeHome ? normalizeVibeHomePath(options.sourceVibeHome) : hostVibeHomePath();
+  } catch (error) {
+    return { status: "error", reason: error instanceof Error ? error.message : String(error) };
+  }
+  const probeCwd = join(runtimeDir(), `scope-probe-${randomUUID().slice(0, 8)}`);
+  let proc: ReturnType<typeof spawnVibeAppServer> | undefined;
+  let client: AcpClient | undefined;
+  try {
+    mkdirSync(probeCwd, { recursive: true, mode: 0o700 });
+    proc = spawnVibeAppServer({ cwd: probeCwd, vibeHome: sourceVibeHome, signal });
+    client = new AcpClient(proc, {
+      onUpdate() {},
+      onPermissionRequest: () => ({ outcome: "denied" as const }),
+      onDiagnostic() {},
+    }, { disableDump: true });
+    const initialized = await client.request(
+      "initialize",
+      {
+        clientInfo: { name: CLIENT_INFO.name, version: CLIENT_INFO.version },
+        capabilities: {},
+      },
+      { signal },
+    );
+    const serverVersion = typeof initialized?.serverInfo?.version === "string" ? initialized.serverInfo.version : undefined;
+    client.notify("initialized", {});
+    const setup = await client.request("setup/status", { provider: "mistral" }, { signal });
+    const signedIn =
+      setup?.hasApiKey === true ||
+      nonEmptyString(setup?.activeCredentialSource) !== undefined ||
+      nonEmptyString(setup?.mistralActiveCredentialSource) !== undefined;
+    if (!signedIn) return { status: "signed_out", serverVersion };
+    const endpoint = normalizeEndpoint(setup?.mistralProvider?.apiBase ?? setup?.provider?.apiBase);
+    let scope: VibeCatalogScope | undefined;
+    try {
+      const started = await client.request(
+        "session/start",
+        { kind: "ephemeral", agentConfig: { cwd: probeCwd, enabledTools: [] } },
+        { signal },
+      );
+      const sessionId = nonEmptyString(started?.state?.session?.id) ?? nonEmptyString(started?.session?.id);
+      if (sessionId) {
+        const identResp = await client.request("identity/read", { sessionId }, { signal });
+        scope = scopeFromIdentityPayload(identResp, endpoint);
+      }
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      scope = undefined;
+    }
+    if (!scope) {
+      return {
+        status: "unverified",
+        reason: "Mistral Vibe could not verify the signed-in account, workspace, and endpoint scope.",
+        serverVersion,
+      };
+    }
+    return { status: "ok", scope, serverVersion };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return { status: "error", reason: error instanceof Error ? error.message : String(error) };
+  } finally {
+    try { client?.dispose(); } catch { /* already disposed */ }
+    await forceKillProcess(proc);
+    await rm(probeCwd, { recursive: true, force: true }).catch(() => {});
   }
 }
 
 /**
- * The catalog for this process: the private cache, else the official host
- * cache, else one probe, else the built-in models. Never throws and never
- * leaves the process without a catalog.
+ * The native Pi provider for Mistral Vibe. Pi owns persistence: this
+ * provider seeds from `models-store.json`, never shrinks on a background
+ * refresh within the same scope, and only an explicit forced refresh may
+ * replace the catalog with a complete list (or fail loudly when none is
+ * available). Stored lists are bound to the account and endpoint scope
+ * that produced them.
  */
-export async function startupCatalog(options?: { signal?: AbortSignal }): Promise<{
-  models: readonly VibeModelSpec[];
-  image?: boolean;
-}> {
-  const cached = readCachedCatalog();
-  if (cached) return { models: cached };
-  const host = readHostVibeCatalog();
-  if (host) return { models: host };
-  const probed = await probeStartup(true, options);
-  if (probed.models.length > 0) {
-    const adopted = adoptCatalogModels(probed.models, { authority: "partial" });
-    return { models: adopted, image: probed.image };
-  }
-  return { models: FALLBACK_MODELS, image: probed.image };
-}
+export function createVibeProvider(options?: {
+  stream?: any;
+  agentDir?: string;
+  queryCatalog?: typeof queryVibeCatalog;
+  onNotice?: (message: string) => void;
+}): any {
+  const stream = options?.stream ?? streamViaAcp;
+  const agentDir = options?.agentDir ?? getAgentDir();
+  const queryCatalog = options?.queryCatalog ?? queryVibeCatalog;
+  const provider: any = createProvider({
+    id: PROVIDER_ID,
+    name: "Mistral Vibe",
+    baseUrl: "pi-mistral-vibe-tether",
+    auth: {
+      apiKey: {
+        name: "Mistral Vibe CLI",
+        login: async () => {
+          throw new Error("Use /vibe-login to sign in to Mistral Vibe.");
+        },
+        check: async () => ({ type: "api_key" as const, source: "Mistral Vibe CLI" }),
+        resolve: async () => ({ auth: { apiKey: "unused" }, source: "Mistral Vibe CLI" }),
+      },
+    },
+    models: [],
+    api: { stream, streamSimple: stream },
+  } as any);
+  provider.refreshModelsAuth = "configured";
 
-/**
- * Adopt a probed or externally supplied catalog into the live catalog and
- * the tether cache. A cold session/new answer is never authoritative: a
- * partial adoption merges the incoming specs into the existing catalog
- * (offered specs update by id, every unlisted existing spec is retained
- * regardless of length) and caches the merged catalog as `"partial"`.
- * Only an explicit `"authoritative"` adoption replaces the catalog and
- * evicts unlisted models, caching the replacement as `"authoritative"`.
- * Empty incoming evidence never wipes or overwrites the catalog.
- */
-export function adoptCatalogModels(
-  incoming: readonly VibeModelSpec[],
-  options?: { authority?: CatalogAuthority; path?: string },
-): readonly VibeModelSpec[] {
-  const authority: CatalogAuthority = options?.authority ?? "partial";
-  const existing = vibeCatalog();
-  if (incoming.length === 0) return existing;
-  let merged: VibeModelSpec[];
-  if (authority === "authoritative") {
-    merged = [...incoming];
-  } else {
-    const incomingIds = new Set(incoming.map((spec) => spec.id));
-    merged = [...incoming, ...existing.filter((spec) => !incomingIds.has(spec.id))];
-  }
-  setVibeCatalog(merged);
-  writeCachedCatalog(merged, options?.path, authority);
-  return merged;
-}
+  const snapshot = readStartupSnapshot(agentDir);
+  setActiveCatalogScope(snapshot.scope);
+  let selected: Model<any>[] = vibeModels({ images: true }, snapshot.specs);
+  let currentScope: VibeCatalogScope | undefined = snapshot.scope;
+  setVibeCatalog(snapshot.specs);
+  provider.getModels = provider.getAllModels = () => selected;
 
-function thinkingLevelsFromConfigOptions(configOptions: unknown): VibeEffort[] {
-  if (!Array.isArray(configOptions)) return [];
-  const thinking = (configOptions as any[]).find((option) => option?.id === "thinking");
-  if (!thinking || !Array.isArray(thinking.options)) return [];
-  const values: string[] = thinking.options
-    .map((option: any) => option?.value)
-    .filter((value: unknown): value is string => typeof value === "string");
-  const ordered: VibeEffort[] = [];
-  for (const effort of VIBE_EFFORTS) {
+  function emitNotice(message: string): void {
+    if (options?.onNotice) options.onNotice(message);
+    else console.warn(`[pi-mistral-vibe-tether] ${message}`);
+  }
+
+  async function clearCatalog(context: any, forced: boolean, nextScope?: VibeCatalogScope): Promise<void> {
+    await retireParkedCliProcessesOutsideScope(nextScope, nextScope ? "scope_changed" : "scope_cleared");
+    setActiveCatalogScope(nextScope);
+    const update = () => {
+      selected = [];
+      currentScope = nextScope;
+      setActiveCatalogScope(nextScope);
+      setVibeCatalog([]);
+    };
+    try {
+      await context.publish({ persist: null, update });
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | undefined)?.code;
+      if (forced || (code !== "EACCES" && code !== "EPERM" && code !== "EROFS")) throw error;
+      await context.publish({ update });
+    }
+  }
+
+  provider.refreshModels = async (context: any) => {
+    if (context.signal.aborted) return;
+    const storedScope = parseVibeScope(context.stored?.etag);
+    const storedModels = storedScope ? ownPiModels(context.stored?.models ?? []) : [];
+    if (!context.allowNetwork) {
+      if (!storedScope) {
+        await retireParkedCliProcessesOutsideScope(undefined, "scope_cleared");
+        setActiveCatalogScope(undefined);
+        await context.publish({
+          update: () => {
+            selected = [];
+            currentScope = undefined;
+            setActiveCatalogScope(undefined);
+            setVibeCatalog([]);
+          },
+        });
+        return;
+      }
+      if (currentScope && !scopesEqual(currentScope, storedScope)) {
+        return;
+      }
+      const known = new Map(selected.map((model: any) => [model.id, model]));
+      for (const model of storedModels) known.set(model.id, model);
+      const merged = [...known.values()];
+      setActiveCatalogScope(storedScope);
+      await context.publish({
+        update: () => {
+          selected = merged;
+          currentScope = storedScope;
+          setActiveCatalogScope(storedScope);
+          setVibeCatalog(specsFromPiModels(merged));
+        },
+      });
+      return;
+    }
+    if (context.signal.aborted) return;
+    const forced = context.force === true;
+    const previousModels = selected.length > 0 ? selected : storedModels;
+    const previousScope = currentScope ?? storedScope;
+    const answer = await queryCatalog({ refresh: true, signal: context.signal });
+    if (context.signal.aborted) return;
+    if (answer.status === "signed_out") {
+      await clearCatalog(context, forced, undefined);
+      recordStatus({ loginLinked: false, offeredModels: undefined });
+      const message = "Mistral Vibe is not signed in. Run /vibe-login to sign in.";
+      if (previousModels.length > 0 && !forced) {
+        emitNotice("Mistral Vibe is signed out; previously stored models were cleared. Run /vibe-login to sign in.");
+      }
+      if (forced || previousModels.length > 0) throw new Error(message);
+      return;
+    }
+    if (answer.status === "unverified_scope" || answer.status === "unavailable" || answer.status === "error") {
+      await clearCatalog(context, forced, undefined);
+      recordStatus({ offeredModels: undefined });
+      const raw = answer.reason || "Mistral Vibe could not verify the signed-in account scope.";
+      const message = /\/vibe-login/i.test(raw) ? raw : `${raw} Run /vibe-login to sign in.`;
+      if (previousModels.length > 0) emitNotice(message);
+      if (forced || previousModels.length > 0) throw new Error(message);
+      return;
+    }
+    if (answer.status === "catalog_failed") {
+      const sameScope = scopesEqual(storedScope, answer.scope);
+      if (sameScope && storedModels.length > 0) {
+        setActiveCatalogScope(storedScope);
+        await context.publish({
+          update: () => {
+            selected = storedModels;
+            currentScope = storedScope;
+            setActiveCatalogScope(storedScope);
+            setVibeCatalog(specsFromPiModels(storedModels));
+          },
+        });
+        if (forced) throw new Error(answer.reason);
+        return;
+      }
+      await clearCatalog(context, forced, answer.scope);
+      recordStatus({ offeredModels: undefined });
+      const switched = storedScope !== undefined && storedModels.length > 0;
+      const message = switched
+        ? `Mistral Vibe switched account or endpoint scope, and the new account's model catalog could not be loaded (${answer.reason}). Previous account models were hidden.`
+        : answer.reason;
+      if (switched) emitNotice(message);
+      if (forced || switched) throw new Error(message);
+      return;
+    }
+    const nextModels = vibeModels({ images: true }, answer.models);
+    const nextEtag = serializeVibeScope(answer.scope);
+    const sameScope = scopesEqual(previousScope, answer.scope);
+    const candidateIds = new Set(nextModels.map((m: any) => m.id));
+    const removedIds = previousModels.map((m: any) => m.id).filter((id: string) => !candidateIds.has(id));
+    await retireParkedCliProcessesOutsideScope(answer.scope, "scope_changed");
+    if (!forced && sameScope && removedIds.length > 0) return;
+    recordStatus({ loginLinked: true, offeredModels: answer.models.map((s) => s.id) });
+    const applyNext = () => {
+      selected = nextModels;
+      currentScope = answer.scope;
+      setActiveCatalogScope(answer.scope);
+      setVibeCatalog(answer.models);
+    };
+    setActiveCatalogScope(answer.scope);
     if (
-      values.some((value) => {
-        const normalized = value.trim().toLowerCase() === "none" ? "off" : value.trim().toLowerCase();
-        return normalized === effort;
-      })
+      !forced &&
+      sameScope &&
+      context.stored?.etag === nextEtag &&
+      isDeepStrictEqual(storedModels, nextModels)
     ) {
-      if (!ordered.includes(effort)) ordered.push(effort);
-    }
-  }
-  return ordered;
-}
-
-function activeModelIdFromConfigOptions(configOptions: unknown): string | undefined {
-  if (!Array.isArray(configOptions)) return undefined;
-  const model = (configOptions as any[]).find((option) => option?.id === "model");
-  return typeof model?.currentValue === "string" && model.currentValue.length > 0 ? model.currentValue : undefined;
-}
-
-/**
- * Adopt one `configOptions` answer: refresh the cache and the catalog the
- * effort validation reads. A cold or single-session answer may omit
- * remote models, so a partial answer always merges into the existing
- * catalog (offered specs update by id, every unlisted spec is retained)
- * regardless of list lengths. Only an authoritative catalog — an
- * explicit catalog probe — replaces the catalog, evicting stale
- * unlisted models that are no longer entitled.
- */
-export function rememberOfferedModels(
-  configOptions: unknown,
-  options?: { authority?: CatalogAuthority },
-): readonly VibeModelSpec[] {
-  const authority: CatalogAuthority = options?.authority ?? "partial";
-  const existing = vibeCatalog();
-  const offered = modelsFromConfigOptions(configOptions, existing);
-  if (offered.length > 0) {
-    let merged: VibeModelSpec[];
-    if (authority === "authoritative") {
-      merged = [...offered];
+      await context.publish({ update: applyNext });
     } else {
-      const offeredIds = new Set(offered.map((spec) => spec.id));
-      merged = [...offered, ...existing.filter((spec) => !offeredIds.has(spec.id))];
+      try {
+        await context.publish({
+          persist: { models: nextModels, checkedAt: Date.now(), etag: nextEtag },
+          update: applyNext,
+        });
+      } catch (error) {
+        const code = (error as NodeJS.ErrnoException | undefined)?.code;
+        if (forced || (code !== "EACCES" && code !== "EPERM" && code !== "EROFS")) throw error;
+        await context.publish({ update: applyNext });
+      }
     }
-    const activeModelId = activeModelIdFromConfigOptions(configOptions);
-    const thinkingLevels = thinkingLevelsFromConfigOptions(configOptions);
-    if (activeModelId && thinkingLevels.length > 0) {
-      merged = merged.map((spec) =>
-        spec.id === activeModelId ? { ...spec, effortLevels: thinkingLevels } : spec,
+    if (forced && removedIds.length > 0) {
+      const label = removedIds.length === 1 ? "model" : "models";
+      emitNotice(
+        sameScope
+          ? `Mistral Vibe catalog refresh removed ${label}: ${removedIds.join(", ")}.`
+          : `Mistral Vibe switched account scope; removed prior ${label}: ${removedIds.join(", ")}.`,
       );
     }
-    setVibeCatalog(merged);
-    writeCachedCatalog(merged, undefined, authority);
-    return merged;
-  }
-  return FALLBACK_MODELS;
+  };
+
+  return provider;
 }

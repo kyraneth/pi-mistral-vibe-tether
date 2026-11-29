@@ -5,9 +5,9 @@
  * (src/login.ts).
  *
  * Ephemeral state lives in the process's private runtime directory, which is
- * created on first use and removed on exit. The data home holds only
- * read-tolerant optional caches (the discovered model catalog); failing to
- * write them must never fail a turn.
+ * created on first use and removed on exit. The discovered model catalog
+ * lives only in Pi's own persisted model store; the tether keeps no
+ * private catalog cache of its own.
  */
 
 import { lstatSync, readlinkSync } from "node:fs";
@@ -97,16 +97,6 @@ export function hostVibeHomePath(): string {
 /** The existing official login, exactly as the official client installed it. Never read or copied. */
 export function hostLoginPath(): string {
   return join(hostVibeHomePath(), ".env");
-}
-
-/** The official client's own catalog cache, if present. */
-export function hostCatalogCachePath(): string {
-  return join(hostVibeHomePath(), "model_catalog_cache.json");
-}
-
-/** The discovered model catalog cache kept in the private home. */
-export function catalogCachePath(): string {
-  return join(tetherDataDir(), "catalog-cache.json");
 }
 
 /** Reduce an id to characters that cannot escape or confuse a path. */
