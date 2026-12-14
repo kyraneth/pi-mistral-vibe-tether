@@ -51,6 +51,17 @@ function extractCode(error: unknown): number | undefined {
   return undefined;
 }
 
+function extractDataReason(error: unknown): string | undefined {
+  if (error && typeof error === "object" && "data" in (error as Record<string, unknown>)) {
+    const data = (error as Record<string, unknown>).data;
+    if (data && typeof data === "object" && "reason" in (data as Record<string, unknown>)) {
+      const reason = (data as Record<string, unknown>).reason;
+      if (typeof reason === "string") return reason;
+    }
+  }
+  return undefined;
+}
+
 function extractMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
@@ -184,6 +195,12 @@ export function classifyVibeError(error: unknown): ClassifiedVibeError {
   const isTypedAcp = error instanceof AcpRpcError || typeof code === "number";
   // Typed ACP codes always beat marker/prose text: check explicit codes first.
   if (code === RATE_LIMITED) {
+    // Mistral Vibe 3.2.0 maps exhausted allowance (UsageLimitError) onto
+    // ACP code -31001 with data.reason === "usage_limit". Allowance exhaustion
+    // is non-retryable quota_limit, distinct from transient rate limits.
+    if (extractDataReason(error) === "usage_limit") {
+      return { kind: "quota_limit", code, message: actionableQuotaMessage(message), retryable: false };
+    }
     return { kind: "rate_limit", code, message, retryable: true };
   }
   if (code === CONTEXT_TOO_LONG) {

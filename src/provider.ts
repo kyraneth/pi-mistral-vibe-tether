@@ -17,6 +17,7 @@ import type {
   Tool,
 } from "@earendil-works/pi-ai";
 import { endStreamWithError } from "pi-tether-core/pi-stream";
+import { applyTetherUsage } from "pi-tether-core/usage";
 import { matchesPrefix, requestSignature } from "pi-tether-core/request";
 import {
   VIBE_MAX_PROMPT_IMAGES,
@@ -33,6 +34,7 @@ import {
 } from "./pi-context.js";
 import {
   CliProcess,
+  classifyPromptUsageFormat,
   getCliProcess,
   retireCliProcess,
   retireParkedCliProcessesOutsideScope,
@@ -60,6 +62,7 @@ import {
   systemOverheadDisclosure,
   toolResultSpillDisclosure,
   thinkingClampedDisclosure,
+  unqualifiedUsageVersionDisclosure,
   unsupportedControlDisclosure,
   type Disclosure,
   type DisclosureRecord,
@@ -220,10 +223,7 @@ export function toHandoffResult(msg: any, modelId: string): HandoffResult {
 
 function emptyMessage(model: Model<any>): any {
   const usageReport = createUnavailableUsageReport(model);
-  const usageCost: any = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 };
-  usageCost.costKnown = usageReport.costKnown;
-  usageCost.costBasis = usageReport.costBasis;
-  return {
+  const message: any = {
     role: "assistant",
     content: [],
     api: PROVIDER_ID as any,
@@ -235,11 +235,19 @@ function emptyMessage(model: Model<any>): any {
       cacheRead: 0,
       cacheWrite: 0,
       totalTokens: 0,
-      cost: usageCost,
+      cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
     },
     usageReport,
     stopReason: "stop",
   };
+  applyTetherUsage(message, {
+    basis: "vibe-acp-terminal",
+    versionVerified: null,
+    reason: "no completed vibe-acp prompt; usage unavailable",
+  });
+  (message.usage.cost as any).costKnown = usageReport.costKnown;
+  (message.usage.cost as any).costBasis = usageReport.costBasis;
+  return message;
 }
 
 /** Stream a response from `vibe-acp` as an AssistantMessageEventStream. */
@@ -760,6 +768,8 @@ export function streamViaAcp(
     });
     const bridge = createEventBridge(stream, model, {
       watermark: live.usageWatermark,
+      usageFormat: classifyPromptUsageFormat(live.agentVersion),
+      agentVersion: live.agentVersion,
       onCompactionDetected: () => {
         try {
           emit(autoCompactionDisclosure());
@@ -858,15 +868,25 @@ export function streamViaAcp(
           );
         }
       },
-      async onPromptResult(result) {
+      async onPromptResult(result, promptStartUsage) {
         if (finished) return;
         if (compactionFailed) {
           await endWithError(new Error("Mistral Vibe automatic compaction refusal."), "error", ["auto_compaction"]);
           return;
         }
-        bridge.applyResult(result);
+        bridge.applyResult(result, promptStartUsage);
         bridge.commitUsage();
         live.cumulativeUsage = bridge.getCumulativeUsage();
+        if (classifyPromptUsageFormat(live.agentVersion) === "unknown") {
+          const disclosure = unqualifiedUsageVersionDisclosure(live.agentVersion);
+          recordStatus({ usageNotice: disclosure.message });
+          try {
+            emit(disclosure);
+          } catch (error) {
+            await endWithError(error, "error", ["strict_refusal"]);
+            return;
+          }
+        }
         bridge.finalizeBlocks();
         const output = bridge.getOutput();
         if (output.stopReason === "toolUse") {

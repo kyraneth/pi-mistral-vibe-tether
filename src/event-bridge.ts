@@ -8,7 +8,6 @@
  */
 
 import {
-  calculateCost,
   type AssistantMessage,
   type AssistantMessageEventStream,
   type Model,
@@ -17,7 +16,9 @@ import {
   type ToolCall,
 } from "@earendil-works/pi-ai";
 
+import { applyTetherUsage, type TetherCostBasis, type TetherUsageInput } from "pi-tether-core/usage";
 import { modelCostStatus } from "./catalog.js";
+import { sanitizeUntrustedDiagnostic } from "./errors.js";
 
 export const PROVIDER_ID = "mistral-vibe";
 
@@ -27,6 +28,26 @@ export interface CumulativeUsageSnapshot {
   outputTokens: number;
   cachedReadTokens: number;
 }
+
+/** Counters exactly as the transport reported them; null means not reported. */
+export interface TransportUsageCounters {
+  inputTokens: number | null;
+  outputTokens: number | null;
+  cachedReadTokens: number | null;
+  totalTokens: number | null;
+}
+
+/** Verified ACP terminal usage shape for the observed `vibe-acp` build. */
+export type PromptUsageFormat = "per_turn_delta" | "cumulative" | "unknown";
+
+/**
+ * Reconciliation marker for a terminal read with assumed 3.2.0 semantics.
+ *
+ * An unqualified `vibe-acp` build is normalized with the newest qualified
+ * shape (per-turn deltas) instead of withholding its counters. The value names
+ * the assumption so a consumer can reinterpret the raw wire counters.
+ */
+export const ASSUMED_PER_TURN_INTERPRETATION = "assumed-per-turn-delta-as-3.2.0";
 
 /** ACP prompt terminal: `{stopReason, usage}`. */
 export interface AcpPromptResult {
@@ -42,22 +63,22 @@ export interface AcpPromptResult {
 export interface UsageReport {
   availability: "reported" | "unavailable";
   spend: {
-    input: number;
-    output: number;
-    cacheRead: number;
-    cacheWrite: number;
-    total: number;
+    input: number | null;
+    output: number | null;
+    cacheRead: number | null;
+    cacheWrite: number | null;
+    total: number | null;
   } | null;
   contextTokens: number | null;
   contextSize: number | null;
   costKnown: boolean;
-  costBasis: "api-equivalent" | "unknown";
+  costBasis: TetherCostBasis;
   estimatedCost: {
-    input: number;
-    output: number;
-    cacheRead: number;
-    cacheWrite: number;
-    total: number;
+    input: number | null;
+    output: number | null;
+    cacheRead: number | null;
+    cacheWrite: number | null;
+    total: number | null;
   } | null;
 }
 
@@ -90,19 +111,19 @@ export function createSessionUsageWatermark(
 
 function resolveCostStatus(
   modelIdOrSpec: string | { id: string; costKnown?: unknown; costBasis?: unknown },
-): { costKnown: boolean; costBasis: "api-equivalent" | "unknown" } {
+): { costKnown: boolean; costBasis: TetherCostBasis } {
   if (typeof modelIdOrSpec === "string") {
     const basis = modelCostStatus(modelIdOrSpec);
-    return { costKnown: basis === "api-equivalent", costBasis: basis };
+    return { costKnown: basis === "list-price-estimate", costBasis: basis };
   }
   if (
-    (modelIdOrSpec as any).costKnown === false ||
-    (modelIdOrSpec as any).costBasis === "unknown"
+    modelIdOrSpec.costKnown === false ||
+    modelIdOrSpec.costBasis === "unavailable"
   ) {
-    return { costKnown: false, costBasis: "unknown" };
+    return { costKnown: false, costBasis: "unavailable" };
   }
   const basis = modelCostStatus(modelIdOrSpec as any);
-  return { costKnown: basis === "api-equivalent", costBasis: basis };
+  return { costKnown: basis === "list-price-estimate", costBasis: basis };
 }
 
 export function buildUsageReport(input: {
@@ -111,17 +132,17 @@ export function buildUsageReport(input: {
   contextTokens: number | null;
   contextSize: number | null;
   costKnown: boolean;
-  costBasis: "api-equivalent" | "unknown";
+  costBasis: TetherCostBasis;
   estimatedCost: UsageReport["estimatedCost"];
 }): UsageReport {
   return { ...input };
 }
 
 export function createUnavailableUsageReport(
-  modelIdOrSpec: string | { id: string; costKnown?: boolean; costBasis?: "api-equivalent" | "unknown" },
+  modelIdOrSpec: string | { id: string; costKnown?: boolean; costBasis?: TetherCostBasis },
   extra?: Partial<UsageReport>,
 ): UsageReport {
-  const { costKnown, costBasis } = resolveCostStatus(modelIdOrSpec as any);
+  const { costKnown, costBasis } = resolveCostStatus(modelIdOrSpec);
   return {
     availability: "unavailable",
     spend: null,
@@ -141,8 +162,13 @@ export interface EventBridge {
     name: string;
     arguments: Record<string, unknown>;
   }): void;
-  /** Apply the prompt terminal: usage, stop reason, final text safety net. */
-  applyResult(result: AcpPromptResult): void;
+  /**
+   * Apply the prompt terminal: usage, stop reason, final text safety net.
+   * `promptStartUsage` is the session watermark observed before the ACP
+   * prompt, needed to read a per-turn terminal that spans tool-handoff
+   * episodes without re-charging an earlier episode.
+   */
+  applyResult(result: AcpPromptResult, promptStartUsage?: CumulativeUsageSnapshot): void;
   /** Append a provider diagnostic as a text block (used for exit detail). */
   appendMarker(text: string): void;
   /** Close any open text/thinking block before `toolcall_end` or `done`. */
@@ -170,54 +196,160 @@ const ZERO_USAGE: CumulativeUsageSnapshot = {
  * The transport's `inputTokens` includes `cachedReadTokens`, so the fresh
  * input is the input delta minus the cache delta.
  */
-export function deltaUsage(
-  current: AcpPromptResult["usage"],
-  previous?: CumulativeUsageSnapshot,
-): {
-  input: number;
-  output: number;
-  cacheRead: number;
-  cacheWrite: number;
-  totalTokens: number;
+export function reportedCounters(
+  current: AcpPromptResult["usage"] | TransportUsageCounters,
+): TransportUsageCounters {
+  const inputTokens = finite(current?.inputTokens) ? current.inputTokens : null;
+  const outputTokens = finite(current?.outputTokens) ? current.outputTokens : null;
+  const cachedReadTokens = finite(current?.cachedReadTokens) ? current.cachedReadTokens : null;
+  const totalTokens = finite(current?.totalTokens) ? current.totalTokens : null;
+  return { inputTokens, outputTokens, cachedReadTokens, totalTokens };
+}
+
+interface CountersLike {
+  inputTokens?: number | null;
+  outputTokens?: number | null;
+  cachedReadTokens?: number | null;
+}
+
+/**
+ * Lift per-turn delta counters into the session-cumulative space the shared
+ * delta arithmetic already uses.
+ *
+ * Vibe 3.2.0 reports `usage - usage_at_start`; adding the session watermark
+ * observed before the prompt recovers session-cumulative totals. The same
+ * helper serves the verified 3.2.0 path and an unqualified build read with
+ * assumed 3.2.0 semantics, so both run one arithmetic. A counter the
+ * transport did not report is left exactly as reported, never invented.
+ */
+function accumulatePerTurnUsage<T extends CountersLike | undefined>(
+  usage: T,
+  baseline: CumulativeUsageSnapshot,
+): T {
+  if (usage === undefined) return usage;
+  const accumulated: CountersLike = { ...usage };
+  const lift = (value: unknown, base: number): number | undefined =>
+    finite(value) ? base + value : undefined;
+  const input = lift(usage.inputTokens, baseline.inputTokens);
+  const output = lift(usage.outputTokens, baseline.outputTokens);
+  const cacheRead = lift(usage.cachedReadTokens, baseline.cachedReadTokens);
+  if (input !== undefined) accumulated.inputTokens = input;
+  if (output !== undefined) accumulated.outputTokens = output;
+  if (cacheRead !== undefined) accumulated.cachedReadTokens = cacheRead;
+  return accumulated as T;
+}
+
+export interface UsageDelta {
+  input: number | null;
+  output: number | null;
+  cacheRead: number | null;
+  cacheWrite: null;
+  reasoning: null;
+  /** Vibe's reported transport total for the attributable counters. */
+  totalTokens: number | null;
   present: boolean;
+  ambiguous: boolean;
+  reason: string | null;
+  raw: TransportUsageCounters;
   nextCumulative: CumulativeUsageSnapshot;
-} {
+}
+
+/**
+ * Per-turn delta from session-cumulative counters.
+ *
+ * The transport's `inputTokens` includes `cachedReadTokens`, so the fresh
+ * input is the input delta minus the cache delta. A counter that moved
+ * backwards is not clamped to zero: it makes the episode unbounded, so the
+ * raw values stay as evidence and no spend is attributed.
+ */
+export function deltaUsage(
+  current: AcpPromptResult["usage"] | TransportUsageCounters,
+  previous?: CumulativeUsageSnapshot,
+): UsageDelta {
   const prev = previous ?? ZERO_USAGE;
+  const raw = reportedCounters(current);
   const present =
-    finite(current?.inputTokens) ||
-    finite(current?.outputTokens) ||
-    finite(current?.cachedReadTokens);
-  const curInput = finite(current?.inputTokens) ? current!.inputTokens! : prev.inputTokens;
-  const curOutput = finite(current?.outputTokens) ? current!.outputTokens! : prev.outputTokens;
-  const curCache = finite(current?.cachedReadTokens) ? current!.cachedReadTokens! : prev.cachedReadTokens;
-  const nextCumulative: CumulativeUsageSnapshot = {
-    inputTokens: curInput,
-    outputTokens: curOutput,
-    cachedReadTokens: curCache,
-  };
+    raw.inputTokens !== null || raw.outputTokens !== null || raw.cachedReadTokens !== null;
   if (!present) {
     return {
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 0,
+      input: null,
+      output: null,
+      cacheRead: null,
+      cacheWrite: null,
+      reasoning: null,
+      totalTokens: null,
       present: false,
+      ambiguous: false,
+      reason: "no terminal usage counters reported",
+      raw,
       nextCumulative: { ...prev },
     };
   }
-  const deltaCache = Math.max(0, curCache - prev.cachedReadTokens);
-  const deltaInputTotal = Math.max(0, curInput - prev.inputTokens);
-  const input = Math.max(0, deltaInputTotal - deltaCache);
-  const output = Math.max(0, curOutput - prev.outputTokens);
+  const dropped = (["inputTokens", "outputTokens", "cachedReadTokens"] as const).filter(
+    (key) => raw[key] !== null && raw[key]! < prev[key],
+  );
+  if (dropped.length > 0) {
+    return {
+      input: null,
+      output: null,
+      cacheRead: null,
+      cacheWrite: null,
+      reasoning: null,
+      totalTokens: null,
+      present: true,
+      ambiguous: true,
+      reason: `cumulative ${dropped.join(", ")} moved below the session baseline`,
+      raw,
+      nextCumulative: { ...prev },
+    };
+  }
+  const inputDelta = raw.inputTokens === null ? null : raw.inputTokens - prev.inputTokens;
+  const cacheDelta =
+    raw.cachedReadTokens === null ? null : raw.cachedReadTokens - prev.cachedReadTokens;
+  const output = raw.outputTokens === null ? null : raw.outputTokens - prev.outputTokens;
+  let input: number | null = null;
+  if (inputDelta !== null && cacheDelta !== null) {
+    if (cacheDelta > inputDelta) {
+      return {
+        input: null,
+        output: null,
+        cacheRead: null,
+        cacheWrite: null,
+        reasoning: null,
+        totalTokens: null,
+        present: true,
+        ambiguous: true,
+        reason: "cached-read growth exceeded total input growth",
+        raw,
+        nextCumulative: {
+          inputTokens: raw.inputTokens ?? prev.inputTokens,
+          outputTokens: raw.outputTokens ?? prev.outputTokens,
+          cachedReadTokens: raw.cachedReadTokens ?? prev.cachedReadTokens,
+        },
+      };
+    }
+    input = inputDelta - cacheDelta;
+  }
+  const totalTokens =
+    input !== null && output !== null && cacheDelta !== null
+      ? input + cacheDelta + output
+      : null;
   return {
     input,
     output,
-    cacheRead: deltaCache,
-    cacheWrite: 0,
-    totalTokens: input + deltaCache + output,
+    cacheRead: cacheDelta,
+    cacheWrite: null,
+    reasoning: null,
+    totalTokens,
     present: true,
-    nextCumulative,
+    ambiguous: false,
+    reason: null,
+    raw,
+    nextCumulative: {
+      inputTokens: raw.inputTokens ?? prev.inputTokens,
+      outputTokens: raw.outputTokens ?? prev.outputTokens,
+      cachedReadTokens: raw.cachedReadTokens ?? prev.cachedReadTokens,
+    },
   };
 }
 
@@ -253,6 +385,34 @@ export function mapStopReason(
   }
 }
 
+export interface UsageObservation {
+  /** Counters exactly as the transport reported them, before any lift. */
+  raw: TransportUsageCounters;
+  /** Episode baseline the delta was measured against. */
+  baseline: CumulativeUsageSnapshot;
+  /**
+   * Session watermark observed before the ACP prompt. Present only when a
+   * per-turn terminal was lifted into session-cumulative space; one prompt can
+   * span several episodes, so this is not the same as `baseline`.
+   */
+  promptStart?: CumulativeUsageSnapshot;
+  /** Session-cumulative counters the delta arithmetic actually used. */
+  cooked?: TransportUsageCounters;
+  attributed: boolean;
+  reason: string | null;
+  /** Set when the raw wire counters were read with assumed 3.2.0 semantics. */
+  interpretedAs?: typeof ASSUMED_PER_TURN_INTERPRETATION;
+  /**
+   * Same-episode counters filled from a corroborating `_meta` snapshot. Only
+   * the cache breakdown is filled, and only when input and output both match.
+   * A lifted terminal keeps the keys and source here; its filled value is
+   * visible in `cooked` because corroboration runs in the same space.
+   */
+  corroborated?: TransportUsageCounters;
+  corroboratedFrom?: "usage_update._meta";
+  corroboratedKeys?: Array<"cachedReadTokens">;
+}
+
 export function createEventBridge(
   stream: Pick<AssistantMessageEventStream, "push">,
   model: Model<any>,
@@ -260,6 +420,10 @@ export function createEventBridge(
     previousUsage?: CumulativeUsageSnapshot;
     watermark?: SessionUsageWatermark;
     onCompactionDetected?: (update: any) => void;
+    /** Verified terminal shape for the observed transport build. */
+    usageFormat?: PromptUsageFormat;
+    /** Vendor build identifier, recorded as metadata only. */
+    agentVersion?: string;
   },
 ): EventBridge {
   let started = false;
@@ -267,7 +431,24 @@ export function createEventBridge(
   let thinkingBlock: { index: number; text: string } | undefined;
   let lastStepUsed: number | undefined;
   let lastContextSize: number | undefined;
-  let usageReported = false;
+  const usageFormat = options?.usageFormat ?? "cumulative";
+  // An unqualified build is attributed with the newest qualified semantics
+  // (3.2.0 per-turn deltas) and flagged, rather than withheld.
+  const usageAssumedPerTurn = usageFormat === "unknown";
+  const versionVerified = !usageAssumedPerTurn;
+  let spendAttribution: {
+    input: number | null;
+    output: number | null;
+    cacheRead: number | null;
+    totalTokens: number | null;
+  } | null = null;
+  let spendReason: string | null = null;
+  let observedTerminal: UsageObservation | null = null;
+  let observedMeta: UsageObservation | null = null;
+  let lastMetaCounters: TransportUsageCounters | null = null;
+  const ambiguousSnapshots: Array<
+    UsageObservation & { source: "prompt-result" | "usage_update._meta" }
+  > = [];
   const turnBaseline: CumulativeUsageSnapshot = {
     ...(options?.watermark
       ? options.watermark.current()
@@ -307,97 +488,256 @@ export function createEventBridge(
     estimatedCost: null,
   };
 
-  function syncUsageReport(): void {
-    (output as any).usageReport = getUsageReport();
+  function unverifiedVersionReason(): string {
+    const version = options?.agentVersion
+      ? sanitizeUntrustedDiagnostic(options.agentVersion)
+      : "unknown";
+    return `terminal usage format is unverified for vibe-acp ${version}`;
+  }
+
+  function assumedSemanticsReason(): string {
+    return `${unverifiedVersionReason()}; interpreted as per-turn deltas using 3.2.0 arithmetic and attributed under that assumption`;
+  }
+
+  function metaOnlyReason(): string {
+    return `${unverifiedVersionReason()}; attributed from the same-episode usage_update snapshot`;
+  }
+
+  function currentUsageReason(): string | null {
+    if (usageAssumedPerTurn) {
+      if (spendAttribution) {
+        const reason = observedTerminal?.interpretedAs ? assumedSemanticsReason() : metaOnlyReason();
+        return spendReason ? `${reason}; ${spendReason}` : reason;
+      }
+      if (!observedTerminal) {
+        return observedMeta
+          ? `${metaOnlyReason()}; ${spendReason ?? "counters were not attributable"}`
+          : `${unverifiedVersionReason()}; no usage counters were reported for this episode`;
+      }
+      return `${assumedSemanticsReason()}; ${spendReason ?? "counters were not attributable"}`;
+    }
+    if (spendReason) return spendReason;
+    if (spendAttribution) return null;
+    if (lastStepUsed !== undefined) {
+      return "vibe-acp reported context occupancy without attributable spend counters";
+    }
+    return "vibe-acp did not report attributable spend counters";
+  }
+
+  function estimateUsageCost(): TetherUsageInput["cost"] | undefined {
+    if (!spendAttribution || !costKnown || !model.cost) return undefined;
+    const rates = model.cost as any;
+    const price = (tokens: number | null, perMillion: unknown): number | null =>
+      tokens === null || typeof perMillion !== "number"
+        ? null
+        : (perMillion / 1_000_000) * tokens;
+    const input = price(spendAttribution.input, rates.input);
+    const output = price(spendAttribution.output, rates.output);
+    const cacheRead = price(spendAttribution.cacheRead, rates.cacheRead);
+    const cacheWrite = null;
+    const total =
+      input !== null && output !== null && cacheRead !== null
+        ? input + output + cacheRead
+        : null;
+    return {
+      input,
+      output,
+      cacheRead,
+      cacheWrite,
+      total,
+      basis: "list-price-estimate",
+      totalFromProvider: false,
+    };
+  }
+
+  function publishUsage(): void {
+    applyTetherUsage(output, {
+      ...(spendAttribution ?? {}),
+      contextTokens: lastStepUsed ?? null,
+      totalTokens: spendAttribution?.totalTokens ?? null,
+      basis: "vibe-acp-terminal",
+      versionVerified,
+      reason: currentUsageReason(),
+      reconciliation: {
+        agentVersion: options?.agentVersion
+          ? sanitizeUntrustedDiagnostic(options.agentVersion)
+          : null,
+        usageFormat,
+        ...(observedTerminal?.interpretedAs
+          ? { interpretation: observedTerminal.interpretedAs }
+          : {}),
+        baseline: { ...turnBaseline },
+        terminal: observedTerminal,
+        meta: observedMeta,
+        ...(ambiguousSnapshots.length ? { ambiguous: [...ambiguousSnapshots] } : {}),
+      },
+      cost: estimateUsageCost(),
+    });
+    // Pi consumers still read these annotations from usage.cost; the shared
+    // helper keeps only the standard cost fields.
     (output.usage.cost as any).costKnown = costKnown;
     (output.usage.cost as any).costBasis = costBasis;
-    if (costKnown && usageReported) {
+    if (costKnown && spendAttribution) {
       (output.usage.cost as any).totalFromProvider = false;
     }
   }
 
-  function applyCumulativeSnapshot(raw: AcpPromptResult["usage"]): void {
-    const hasFiniteCounter =
-      finite(raw?.inputTokens) ||
-      finite(raw?.outputTokens) ||
-      finite(raw?.cachedReadTokens);
-    if (!hasFiniteCounter) return;
-    const merged: CumulativeUsageSnapshot = {
-      inputTokens: finite(raw?.inputTokens)
-        ? Math.max(raw!.inputTokens!, latestCumulative.inputTokens)
-        : latestCumulative.inputTokens,
-      outputTokens: finite(raw?.outputTokens)
-        ? Math.max(raw!.outputTokens!, latestCumulative.outputTokens)
-        : latestCumulative.outputTokens,
-      cachedReadTokens: finite(raw?.cachedReadTokens)
-        ? Math.max(raw!.cachedReadTokens!, latestCumulative.cachedReadTokens)
-        : latestCumulative.cachedReadTokens,
-    };
-    const delta = deltaUsage(merged, turnBaseline);
-    if (!delta.present) return;
-    usageReported = true;
-    latestCumulative = delta.nextCumulative;
-    output.usage.input = delta.input;
-    output.usage.output = delta.output;
-    output.usage.cacheRead = delta.cacheRead;
-    output.usage.cacheWrite = delta.cacheWrite;
-    output.usage.totalTokens = lastStepUsed ?? delta.totalTokens;
-    if (costKnown && model.cost) {
-      calculateCost(model, output.usage);
-      (output.usage.cost as any).totalFromProvider = false;
+  function syncUsageReport(): void {
+    publishUsage();
+    (output as any).usageReport = getUsageReport();
+  }
+
+  function corroborateTerminal(
+    terminal: TransportUsageCounters,
+    includeSnapshot: boolean,
+  ): {
+    counters: TransportUsageCounters;
+    observation: Pick<UsageObservation, "corroborated" | "corroboratedFrom" | "corroboratedKeys">;
+  } {
+    const raw = terminal;
+    const meta = lastMetaCounters;
+    if (!meta) return { counters: raw, observation: {} };
+    // Input and output together identify the snapshot. A cache-only overlap is
+    // not proof of alignment, and a counter both sides report differently
+    // means these are different observations; in either case the terminal
+    // stays authoritative and no values are grafted onto it.
+    if (
+      raw.inputTokens === null ||
+      raw.outputTokens === null ||
+      meta.inputTokens === null ||
+      meta.outputTokens === null ||
+      raw.inputTokens !== meta.inputTokens ||
+      raw.outputTokens !== meta.outputTokens
+    ) {
+      return { counters: raw, observation: {} };
     }
-    (output.usage.cost as any).costKnown = costKnown;
-    (output.usage.cost as any).costBasis = costBasis;
+    if (
+      raw.cachedReadTokens !== null &&
+      meta.cachedReadTokens !== null &&
+      raw.cachedReadTokens !== meta.cachedReadTokens
+    ) {
+      return { counters: raw, observation: {} };
+    }
+    if (
+      raw.totalTokens !== null &&
+      meta.totalTokens !== null &&
+      raw.totalTokens !== meta.totalTokens
+    ) {
+      return { counters: raw, observation: {} };
+    }
+    if (raw.cachedReadTokens !== null || meta.cachedReadTokens === null) {
+      return { counters: raw, observation: {} };
+    }
+    const counters: TransportUsageCounters = {
+      ...raw,
+      cachedReadTokens: meta.cachedReadTokens,
+    };
+    return {
+      counters,
+      observation: {
+        ...(includeSnapshot ? { corroborated: { ...counters } } : {}),
+        corroboratedFrom: "usage_update._meta",
+        corroboratedKeys: ["cachedReadTokens"],
+      },
+    };
+  }
+
+  function applyCumulativeSnapshot(
+    raw: AcpPromptResult["usage"],
+    source: "prompt-result" | "usage_update._meta",
+    promptStartUsage?: CumulativeUsageSnapshot,
+  ): void {
+    const reported = reportedCounters(raw);
+    // Vibe 3.2.0 reports a whole-prompt delta, and an unverified build is read
+    // with that same newest qualified semantics. Lift it with the watermark
+    // observed before this ACP prompt: one prompt can span several episodes
+    // through tool handoffs, and the episode baseline may already include
+    // spend from an earlier episode of it. The raw wire counters stay as
+    // reconciliation evidence.
+    const lifted =
+      source === "prompt-result" &&
+      (usageAssumedPerTurn || usageFormat === "per_turn_delta");
+    const liftBaseline = promptStartUsage ?? turnBaseline;
+    const cooked = lifted
+      ? reportedCounters(accumulatePerTurnUsage(reported, liftBaseline))
+      : reported;
+    const corroboration =
+      source === "prompt-result"
+        ? corroborateTerminal(cooked, !lifted)
+        : { counters: cooked, observation: {} };
+    const delta = deltaUsage(corroboration.counters, turnBaseline);
+    if (!delta.present) return;
+    latestCumulative = delta.nextCumulative;
     if (options?.watermark) options.watermark.advance(latestCumulative);
+    const observation: UsageObservation = {
+      raw: reported,
+      baseline: { ...turnBaseline },
+      ...(lifted ? { promptStart: { ...liftBaseline }, cooked: { ...corroboration.counters } } : {}),
+      attributed:
+        !delta.ambiguous &&
+        (delta.input !== null || delta.output !== null || delta.cacheRead !== null),
+      reason: delta.reason,
+      ...(lifted && usageAssumedPerTurn
+        ? { interpretedAs: ASSUMED_PER_TURN_INTERPRETATION }
+        : {}),
+      ...corroboration.observation,
+    };
+    if (source === "prompt-result") observedTerminal = observation;
+    else observedMeta = observation;
+    if (source === "usage_update._meta") {
+      lastMetaCounters = delta.ambiguous ? null : reported;
+    }
+    if (delta.ambiguous) {
+      ambiguousSnapshots.push({ source, ...observation });
+      spendAttribution = null;
+      spendReason = delta.reason;
+    } else {
+      spendAttribution = {
+        input: delta.input,
+        output: delta.output,
+        cacheRead: delta.cacheRead,
+        totalTokens: delta.totalTokens,
+      };
+      spendReason = null;
+    }
     syncUsageReport();
   }
 
   function getUsageReport(): UsageReport {
-    if (!usageReported) {
-      return {
-        availability: "unavailable",
-        spend: null,
-        contextTokens: lastStepUsed ?? null,
-        contextSize: lastContextSize ?? null,
-        costKnown,
-        costBasis,
-        estimatedCost: null,
-      };
-    }
-    let estimatedCost: UsageReport["estimatedCost"] = null;
-    if (costKnown) {
-      estimatedCost = {
-        input: output.usage.cost.input,
-        output: output.usage.cost.output,
-        cacheRead: output.usage.cost.cacheRead,
-        cacheWrite: output.usage.cost.cacheWrite,
-        total: output.usage.cost.total,
-      };
-    }
+    const attribution = spendAttribution;
+    const estimated = estimateUsageCost();
     return {
-      availability: "reported",
-      spend: {
-        input: output.usage.input,
-        output: output.usage.output,
-        cacheRead: output.usage.cacheRead,
-        cacheWrite: output.usage.cacheWrite,
-        total:
-          output.usage.input +
-          output.usage.output +
-          output.usage.cacheRead +
-          output.usage.cacheWrite,
-      },
+      availability: attribution ? "reported" : "unavailable",
+      spend: attribution
+        ? {
+            input: attribution.input,
+            output: attribution.output,
+            cacheRead: attribution.cacheRead,
+            cacheWrite: null,
+            total: attribution.totalTokens,
+          }
+        : null,
       contextTokens: lastStepUsed ?? null,
       contextSize: lastContextSize ?? null,
       costKnown,
       costBasis,
-      estimatedCost,
+      estimatedCost:
+        estimated && estimated.total !== null
+          ? {
+              input: estimated.input,
+              output: estimated.output,
+              cacheRead: estimated.cacheRead,
+              cacheWrite: estimated.cacheWrite,
+              total: estimated.total,
+            }
+          : null,
     };
   }
 
   function start(): void {
     if (started) return;
     started = true;
+    syncUsageReport();
     stream.push({ type: "start", partial: output });
   }
 
@@ -496,16 +836,13 @@ export function createEventBridge(
         return;
       case "usage_update":
         // The transport emits each inference step's total token count (`used`)
-        // before the prompt terminal. Record it immediately as
-        // output.usage.totalTokens: observed context occupancy, not spend.
-        // Pi's context/compaction estimator reads totalTokens (and ignores
-        // messages whose calculated context is 0), while spend totals sum
-        // only input/output/cacheRead/cacheWrite/cost, so this never books
-        // context as spend. usageReported stays false until finite spend
-        // counters arrive, so availability stays "unavailable" meanwhile.
+        // before the prompt terminal. `lastStepUsed` is observed context
+        // occupancy, not spend; the shared helper keeps it in Pi's
+        // totalTokens and in transport.contextTokens while spend stays
+        // separate. Availability stays "unavailable" until attributable
+        // spend counters arrive.
         if (finite(update.used) && update.used > 0) {
           lastStepUsed = update.used;
-          output.usage.totalTokens = lastStepUsed!;
         }
         if (finite(update.size) && update.size > 0) {
           lastContextSize = update.size;
@@ -515,7 +852,7 @@ export function createEventBridge(
             inputTokens: update._meta.promptTokens,
             outputTokens: update._meta.completionTokens,
             cachedReadTokens: update._meta.cachedTokens,
-          });
+          }, "usage_update._meta");
         }
         syncUsageReport();
         return;
@@ -548,12 +885,14 @@ export function createEventBridge(
     output.stopReason = "toolUse";
   }
 
-  function applyResult(result: AcpPromptResult): void {
+  function applyResult(
+    result: AcpPromptResult,
+    promptStartUsage?: CumulativeUsageSnapshot,
+  ): void {
     start();
-    // No finite spend counters in the terminal leaves totalTokens (observed
-    // context occupancy from a context-only usage_update) untouched:
-    // applyCumulativeSnapshot returns before assigning usage.
-    applyCumulativeSnapshot(result.usage);
+    // No finite spend counters in the terminal leaves the last attributed
+    // snapshot and any observed context occupancy untouched.
+    applyCumulativeSnapshot(result.usage, "prompt-result", promptStartUsage);
     const mapped = mapStopReason(result.stopReason);
     // A handoff already claimed this episode: the turn continues in Pi.
     if (output.stopReason !== "toolUse") {

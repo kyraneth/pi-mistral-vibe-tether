@@ -177,7 +177,7 @@ describe("costKnown reporting", () => {
     return modelsFromAppServerConfig({ models }).models;
   }
 
-  it("marks a known catalog model as api-equivalent", () => {
+  it("marks a known catalog model with a list-price estimate", () => {
     const specs = specsFromAppConfig([
       {
         alias: "mistral-large-4-0",
@@ -191,12 +191,12 @@ describe("costKnown reporting", () => {
       },
     ]);
     expect(specs[0]?.costKnown).toBe(true);
-    expect(modelCostStatus(specs[0]!)).toBe("api-equivalent");
-    expect(modelCostStatus("mistral-large-4-0")).toBe("api-equivalent");
+    expect(modelCostStatus(specs[0]!)).toBe("list-price-estimate");
+    expect(modelCostStatus("mistral-large-4-0")).toBe("list-price-estimate");
     expect(isModelCostKnown("mistral-large-4-0")).toBe(true);
   });
 
-  it("marks an unlisted model as unknown with zero-cost placeholders", () => {
+  it("marks an unlisted model's cost basis unavailable with zero-cost placeholders", () => {
     const specs = specsFromAppConfig([
       {
         alias: "future-model-9",
@@ -209,8 +209,8 @@ describe("costKnown reporting", () => {
       },
     ]);
     expect(specs[0]?.costKnown).toBe(false);
-    expect(modelCostStatus(specs[0]!)).toBe("unknown");
-    expect(modelCostStatus("future-model-9")).toBe("unknown");
+    expect(modelCostStatus(specs[0]!)).toBe("unavailable");
+    expect(modelCostStatus("future-model-9")).toBe("unavailable");
     expect(isModelCostKnown("future-model-9")).toBe(false);
     const rows = vibeModels({}, specs);
     expect(rows[0]?.cost).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
@@ -219,7 +219,7 @@ describe("costKnown reporting", () => {
       { id: "thinking", options: [{ value: "low" }] },
     ]);
     expect(fromConfig[0]?.costKnown).toBe(false);
-    expect(modelCostStatus(fromConfig[0]!)).toBe("unknown");
+    expect(modelCostStatus(fromConfig[0]!)).toBe("unavailable");
     const configRows = vibeModels({}, fromConfig);
     expect(configRows[0]?.cost).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
   });
@@ -228,14 +228,14 @@ describe("costKnown reporting", () => {
     const listed = vibeModels({}, FIXTURES);
     for (const row of listed) {
       expect(row.costKnown).toBe(true);
-      expect(row.costBasis).toBe("api-equivalent");
+      expect(row.costBasis).toBe("list-price-estimate");
     }
     const unlisted = vibeModels({}, modelsFromConfigOptions([
       { id: "model", options: [{ value: "brand-new-model", name: "Brand New Model" }] },
       { id: "thinking", options: [{ value: "low" }] },
     ]));
     expect(unlisted[0]?.costKnown).toBe(false);
-    expect(unlisted[0]?.costBasis).toBe("unknown");
+    expect(unlisted[0]?.costBasis).toBe("unavailable");
     expect(unlisted[0]?.cost).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
   });
 });

@@ -8,6 +8,7 @@
  */
 
 import { registerApiDispatch } from "pi-tether-core/register";
+import { registerTetherUsage } from "pi-tether-core/usage";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { streamViaAcp } from "./src/provider.js";
 import { modelSpecFor, parseCliRequestedThinking, vibeCatalog } from "./src/catalog.js";
@@ -58,6 +59,9 @@ function notifyPi(
 }
 
 export default function (pi: ExtensionAPI) {
+  // Journal/flattrace turn emission belongs to the shared core; the tether's
+  // provider bridge supplies the normalized evidence at the output boundary.
+  registerTetherUsage(pi, PROVIDER_ID);
   let notify: (message: string) => void = (message) => notifyPi(undefined, message);
   let recordDisclosure: ((entry: any) => void) | undefined;
   let activePiSessionId: string | undefined;
@@ -101,7 +105,7 @@ export default function (pi: ExtensionAPI) {
     for (const entry of ctx.sessionManager.getEntries()) {
       if (entry.type !== "custom" || entry.customType !== DISCLOSURE_ENTRY_TYPE) continue;
       const data = entry.data as ({ sessionId?: string; key?: string; surface?: string } | undefined);
-      if (data?.surface === "log") continue;
+      if (data?.surface === "log" && !data?.key?.startsWith("vibe-unqualified-usage-version:")) continue;
       if (data?.sessionId === sessionId && typeof data.key === "string") {
         rememberDisclosure(sessionId, data.key);
       }

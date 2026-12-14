@@ -657,7 +657,7 @@ describe("createVibeProvider with createModels + InMemoryModelsStore", () => {
     expect((storedDs as any)?.thinkingLevelMap?.off).toBe("off");
   });
 
-  it("background refresh keeps the last-good list on same-scope catalog failure but clears on signed_out, error or unavailable", async () => {
+  it("background refresh keeps the last-good list on same-scope catalog failure, error, or unavailable, and clears on signed_out", async () => {
     const makeProvider = (discoveryMod as any).createVibeProvider;
     expect(typeof makeProvider).toBe("function");
     process.env.PI_CODING_AGENT_DIR = freshDir("t-pi-agent-");
@@ -713,12 +713,12 @@ describe("createVibeProvider with createModels + InMemoryModelsStore", () => {
     }, true);
     await runCase("error", () => {
       installFakeAppServer("#!/usr/bin/env node\nprocess.exit(1);\n");
-    }, false);
+    }, true);
     await runCase("unavailable", () => {
       const envName = ((procMod as any).APP_SERVER_ENV as string | undefined) ?? "PI_MISTRAL_VIBE_TETHER_APP_SERVER";
       process.env[envName] = "/nonexistent/vibe-app-server";
       process.env["PI_MISTRAL_VIBE_TETHER_APP_SERVER"] = "/nonexistent/vibe-app-server";
-    }, false);
+    }, true);
   });
 
   it("background refresh never shrinks on a smaller complete list", async () => {
@@ -788,7 +788,7 @@ describe("createVibeProvider with createModels + InMemoryModelsStore", () => {
     expect(await store.read(PROVIDER_ID)).toBeUndefined();
   });
 
-  it("forced refresh rejects and preserves on same-scope catalog failure but clears on server crash", async () => {
+  it("forced refresh rejects while preserving the last-good list on same-scope catalog failure or server crash", async () => {
     const makeProvider = (discoveryMod as any).createVibeProvider;
     expect(typeof makeProvider).toBe("function");
     process.env.PI_CODING_AGENT_DIR = freshDir("t-pi-agent-");
@@ -815,7 +815,7 @@ describe("createVibeProvider with createModels + InMemoryModelsStore", () => {
       const stored = await store.read(PROVIDER_ID);
       expect([...(stored?.models ?? []).map((m: any) => m.id)].sort()).toEqual([DEEPSEEK_ID, LARGE_ID].sort());
     }
-    // crashed server fails closed and clears the stored list
+    // crashed server rejects forced refresh while preserving the last-good stored list
     {
       const store = new InMemoryModelsStore();
       await store.write(PROVIDER_ID, { models: [deepSeekPi(), largePi()] as any, checkedAt: Date.now(), etag: defaultEtag() });
@@ -826,9 +826,10 @@ describe("createVibeProvider with createModels + InMemoryModelsStore", () => {
       models.setProvider(provider);
       const result = await models.refresh({ allowNetwork: true, force: true });
       expect(result.errors.get(PROVIDER_ID), "error forced errors").toBeDefined();
-      expect(provider.getModels()).toEqual([]);
-      expect((catalogMod as any).vibeCatalog()).toEqual([]);
-      expect(await store.read(PROVIDER_ID)).toBeUndefined();
+      expect([...provider.getModels().map((m: any) => m.id)].sort()).toEqual([DEEPSEEK_ID, LARGE_ID].sort());
+      expect([...(catalogMod as any).vibeCatalog().map((s: any) => s.id)].sort()).toEqual([DEEPSEEK_ID, LARGE_ID].sort());
+      const stored = await store.read(PROVIDER_ID);
+      expect([...(stored?.models ?? []).map((m: any) => m.id)].sort()).toEqual([DEEPSEEK_ID, LARGE_ID].sort());
     }
   });
 

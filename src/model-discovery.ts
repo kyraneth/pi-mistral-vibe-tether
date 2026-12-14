@@ -146,6 +146,30 @@ export function scopesEqual(
 }
 
 /**
+ * True when any model present in `previous` loses known effort metadata in
+ * `next` (either `effortLevelsKnown` regresses from `true` to `false`, or any
+ * previously offered effort level is absent in `next`).
+ */
+export function hasEffortMetadataShrink(
+  previous: readonly VibeModelSpec[],
+  next: readonly VibeModelSpec[],
+): boolean {
+  const nextById = new Map(next.map((spec) => [spec.id, spec]));
+  for (const prev of previous) {
+    const candidate = nextById.get(prev.id);
+    if (!candidate) continue;
+    if (prev.effortLevelsKnown && !candidate.effortLevelsKnown) return true;
+    if (prev.effortLevelsKnown) {
+      const offered = new Set(candidate.effortLevels);
+      for (const level of prev.effortLevels) {
+        if (!offered.has(level)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+/**
  * Read one regular file without ever following a symlinked leaf: the open
  * uses NOFOLLOW and the descriptor must be a regular file, so a path that
  * points at a credential file through a symlink is refused instead of being
@@ -549,24 +573,38 @@ export function createVibeProvider(options?: {
       return;
     }
     if (answer.status === "unverified_scope" || answer.status === "unavailable" || answer.status === "error") {
-      await clearCatalog(context, forced, undefined);
-      recordStatus({ offeredModels: undefined });
+      await retireParkedCliProcessesOutsideScope(undefined, "scope_unverified");
       const raw = answer.reason || "Mistral Vibe could not verify the signed-in account scope.";
-      const message = /\/vibe-login/i.test(raw) ? raw : `${raw} Run /vibe-login to sign in.`;
-      if (previousModels.length > 0) emitNotice(message);
-      if (forced || previousModels.length > 0) throw new Error(message);
+      if (previousScope !== undefined && previousModels.length > 0) {
+        const preservedSpecs = specsFromPiModels(previousModels);
+        setActiveCatalogScope(previousScope);
+        await context.publish({
+          update: () => {
+            selected = previousModels;
+            currentScope = previousScope;
+            setActiveCatalogScope(previousScope);
+            setVibeCatalog(preservedSpecs);
+          },
+        });
+        recordStatus({ offeredModels: preservedSpecs.map((s) => s.id) });
+        if (forced) throw new Error(raw);
+        return;
+      }
+      recordStatus({ offeredModels: undefined });
+      if (forced) throw new Error(raw);
       return;
     }
     if (answer.status === "catalog_failed") {
-      const sameScope = scopesEqual(storedScope, answer.scope);
-      if (sameScope && storedModels.length > 0) {
-        setActiveCatalogScope(storedScope);
+      const sameScope = scopesEqual(previousScope, answer.scope);
+      if (sameScope && previousModels.length > 0) {
+        const preservedSpecs = specsFromPiModels(previousModels);
+        setActiveCatalogScope(previousScope);
         await context.publish({
           update: () => {
-            selected = storedModels;
-            currentScope = storedScope;
-            setActiveCatalogScope(storedScope);
-            setVibeCatalog(specsFromPiModels(storedModels));
+            selected = previousModels;
+            currentScope = previousScope;
+            setActiveCatalogScope(previousScope);
+            setVibeCatalog(preservedSpecs);
           },
         });
         if (forced) throw new Error(answer.reason);
@@ -574,7 +612,7 @@ export function createVibeProvider(options?: {
       }
       await clearCatalog(context, forced, answer.scope);
       recordStatus({ offeredModels: undefined });
-      const switched = storedScope !== undefined && storedModels.length > 0;
+      const switched = previousScope !== undefined && previousModels.length > 0;
       const message = switched
         ? `Mistral Vibe switched account or endpoint scope, and the new account's model catalog could not be loaded (${answer.reason}). Previous account models were hidden.`
         : answer.reason;
@@ -585,10 +623,25 @@ export function createVibeProvider(options?: {
     const nextModels = vibeModels({ images: true }, answer.models);
     const nextEtag = serializeVibeScope(answer.scope);
     const sameScope = scopesEqual(previousScope, answer.scope);
+    const previousSpecs = specsFromPiModels(previousModels);
     const candidateIds = new Set(nextModels.map((m: any) => m.id));
     const removedIds = previousModels.map((m: any) => m.id).filter((id: string) => !candidateIds.has(id));
+    const effortShrank = hasEffortMetadataShrink(previousSpecs, answer.models);
     await retireParkedCliProcessesOutsideScope(answer.scope, "scope_changed");
-    if (!forced && sameScope && removedIds.length > 0) return;
+    if (!forced && sameScope && (removedIds.length > 0 || effortShrank)) {
+      if (selected.length === 0 && previousModels.length > 0) {
+        setActiveCatalogScope(previousScope);
+        await context.publish({
+          update: () => {
+            selected = previousModels;
+            currentScope = previousScope;
+            setActiveCatalogScope(previousScope);
+            setVibeCatalog(previousSpecs);
+          },
+        });
+      }
+      return;
+    }
     recordStatus({ loginLinked: true, offeredModels: answer.models.map((s) => s.id) });
     const applyNext = () => {
       selected = nextModels;

@@ -155,6 +155,7 @@ export const VIBE_SLASH_COMMANDS = [
   "/leanstall",
   "/unleanstall",
   "/data-retention",
+  "/usage",
 ] as const;
 
 const SLASH_PREFIX = "User message (literal text, not a Vibe command):\n";

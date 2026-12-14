@@ -692,7 +692,7 @@ describe("account scope restart behavior", () => {
     expect(message).toMatch(/fail|fetch/i);
   });
 
-  it("unverified scope with fallback rows clears the previous list and points to the sign-in command", async () => {
+  it("unverified scope with fallback rows preserves the last-good list on background refresh", async () => {
     const store = new InMemoryModelsStore();
     const agentDir = freshDir("t-agent-");
     await seedWarm(store, agentDir, scopeA);
@@ -701,13 +701,14 @@ describe("account scope restart behavior", () => {
     (catalogMod as any).setVibeCatalog?.([]);
     const { models, provider } = restart(store, agentDir);
     const result = await models.refresh({ allowNetwork: true });
-    expect(await availableIds(models)).toEqual([]);
-    expect(providerIds(provider)).toEqual([]);
-    expect(await store.read(PROVIDER_ID)).toBeUndefined();
-    expect(result.errors.get(PROVIDER_ID)?.message ?? "").toMatch(/\/vibe-login/);
+    expect(result.errors.get(PROVIDER_ID)).toBeUndefined();
+    expect(await availableIds(models)).toEqual([ONE, TWO]);
+    expect(providerIds(provider)).toEqual([ONE, TWO]);
+    expect(await storedIds(store)).toEqual([ONE, TWO]);
+    expect(await storedScope(store)).toEqual(scopeA);
   });
 
-  it("unverified scope with catalog rows clears the previous list and points to the sign-in command", async () => {
+  it("unverified scope with catalog rows preserves the last-good list on background refresh", async () => {
     const store = new InMemoryModelsStore();
     const agentDir = freshDir("t-agent-");
     await seedWarm(store, agentDir, scopeA);
@@ -716,10 +717,11 @@ describe("account scope restart behavior", () => {
     (catalogMod as any).setVibeCatalog?.([]);
     const { models, provider } = restart(store, agentDir);
     const result = await models.refresh({ allowNetwork: true });
-    expect(await availableIds(models)).toEqual([]);
-    expect(providerIds(provider)).toEqual([]);
-    expect(await store.read(PROVIDER_ID)).toBeUndefined();
-    expect(result.errors.get(PROVIDER_ID)?.message ?? "").toMatch(/\/vibe-login/);
+    expect(result.errors.get(PROVIDER_ID)).toBeUndefined();
+    expect(await availableIds(models)).toEqual([ONE, TWO]);
+    expect(providerIds(provider)).toEqual([ONE, TWO]);
+    expect(await storedIds(store)).toEqual([ONE, TWO]);
+    expect(await storedScope(store)).toEqual(scopeA);
   });
 });
 

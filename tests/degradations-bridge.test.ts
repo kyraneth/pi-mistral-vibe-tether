@@ -566,7 +566,7 @@ describe("cumulative usage delta", () => {
       input: 800,
       output: 100,
       cacheRead: 200,
-      cacheWrite: 0,
+      cacheWrite: null,
       totalTokens: 1_100,
       present: true,
     });
@@ -584,7 +584,7 @@ describe("cumulative usage delta", () => {
       input: 500,
       output: 150,
       cacheRead: 1_000,
-      cacheWrite: 0,
+      cacheWrite: null,
       totalTokens: 1_650,
       present: true,
     });
@@ -595,7 +595,7 @@ describe("cumulative usage delta", () => {
     });
   });
 
-  it("clamps counters that moved backwards to zero", () => {
+  it("preserves counters that moved backwards as ambiguous evidence without attributing spend", () => {
     const previous: CumulativeUsageSnapshot = {
       inputTokens: 5_000,
       outputTokens: 500,
@@ -606,17 +606,41 @@ describe("cumulative usage delta", () => {
       previous,
     );
     expect(delta).toMatchObject({
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      totalTokens: 0,
+      input: null,
+      output: null,
+      cacheRead: null,
+      cacheWrite: null,
+      totalTokens: null,
       present: true,
+      ambiguous: true,
+      raw: {
+        inputTokens: 4_000,
+        outputTokens: 450,
+        cachedReadTokens: 3_000,
+      },
     });
+    expect(delta.reason).toContain("moved below the session baseline");
+    // The watermark does not move backwards; the lower raw snapshot remains evidence.
+    expect(delta.nextCumulative).toEqual(previous);
+  });
+
+  it("keeps partial counters nullable instead of inventing zero deltas", () => {
+    const previous: CumulativeUsageSnapshot = {
+      inputTokens: 500,
+      outputTokens: 50,
+      cachedReadTokens: 400,
+    };
+    const delta = deltaUsage({ outputTokens: 60 }, previous);
+    expect(delta.present).toBe(true);
+    expect(delta.ambiguous).toBe(false);
+    expect(delta.input).toBeNull();
+    expect(delta.cacheRead).toBeNull();
+    expect(delta.output).toBe(10);
+    expect(delta.totalTokens).toBeNull();
     expect(delta.nextCumulative).toEqual({
-      inputTokens: 4_000,
-      outputTokens: 450,
-      cachedReadTokens: 3_000,
+      inputTokens: 500,
+      outputTokens: 60,
+      cachedReadTokens: 400,
     });
   });
 
@@ -628,9 +652,9 @@ describe("cumulative usage delta", () => {
     };
     const delta = deltaUsage(undefined, previous);
     expect(delta.present).toBe(false);
-    expect(delta.input).toBe(0);
-    expect(delta.output).toBe(0);
-    expect(delta.cacheRead).toBe(0);
+    expect(delta.input).toBeNull();
+    expect(delta.output).toBeNull();
+    expect(delta.cacheRead).toBeNull();
     expect(delta.nextCumulative).toEqual(previous);
   });
 });
@@ -747,7 +771,8 @@ describe("event bridge", () => {
     expect(priced.usage.input).toBe(300);
     expect(priced.usage.output).toBe(50);
     expect(priced.usage.cacheRead).toBe(300);
-    expect(priced.usage.cacheWrite).toBe(0);
+    expect(priced.usage.cacheWrite).toBeNull();
+    expect(priced.usage.reasoning).toBeNull();
     expect(priced.usage.totalTokens).toBe(2_500);
     expect((priced as any).usageReport?.availability).toBe("reported");
     expect((priced as any).usageReport?.contextTokens).toBe(2_500);
@@ -896,7 +921,7 @@ describe("cumulative usage from usage_update _meta", () => {
       input: 18,
       output: 3,
       cacheRead: 4,
-      cacheWrite: 0,
+      cacheWrite: null,
       total: 25,
     });
   });
@@ -964,7 +989,7 @@ describe("cumulative usage from usage_update _meta", () => {
       input: 22,
       output: 7,
       cacheRead: 16,
-      cacheWrite: 0,
+      cacheWrite: null,
       total: 45,
     });
   });
@@ -983,7 +1008,10 @@ describe("cumulative usage from usage_update _meta", () => {
     expect(report.contextTokens).toBe(2500);
     expect(report.contextSize).toBe(262144);
     expect(bridge.getOutput().usage.totalTokens).toBe(2500);
-    expect(bridge.getOutput().usage.input).toBe(0);
+    expect(bridge.getOutput().usage.input).toBeNull();
+    expect(bridge.getOutput().usage.output).toBeNull();
+    expect(bridge.getOutput().usage.cacheRead).toBeNull();
+    expect(bridge.getOutput().usage.cacheWrite).toBeNull();
     expect((bridge.getOutput() as any).usageReport.availability).toBe("unavailable");
     expect((bridge.getOutput() as any).usageReport.spend).toBeNull();
     expect((bridge.getOutput() as any).usageReport.contextTokens).toBe(2500);
@@ -991,7 +1019,7 @@ describe("cumulative usage from usage_update _meta", () => {
     expect((bridge.getOutput() as any).usageReport.estimatedCost).toBeNull();
   });
 
-  it("marks cost basis unknown for unlisted models and api-equivalent for listed models", () => {
+  it("marks cost basis unavailable for unlisted models and list-price-estimate for listed models", () => {
     const listed = createEventBridge(
       fakeStream([]) as any,
       fakeModel({ input: 1, output: 2, cacheRead: 0.1, cacheWrite: 0.2 }, "mistral-large-4-0"),
@@ -1000,8 +1028,8 @@ describe("cumulative usage from usage_update _meta", () => {
       fakeStream([]) as any,
       fakeModel({ input: 1, output: 2, cacheRead: 0.1, cacheWrite: 0.2 }, "unlisted-model-xyz"),
     );
-    expect(listed.getUsageReport().costBasis).toBe("api-equivalent");
-    expect(unlisted.getUsageReport().costBasis).toBe("unknown");
+    expect(listed.getUsageReport().costBasis).toBe("list-price-estimate");
+    expect(unlisted.getUsageReport().costBasis).toBe("unavailable");
     listed.handleUpdate({
       sessionUpdate: "usage_update",
       _meta: { promptTokens: 22, completionTokens: 3, cachedTokens: 4 },
@@ -1012,11 +1040,11 @@ describe("cumulative usage from usage_update _meta", () => {
     });
     expect(listed.getOutput().usage.cost.total).toBeGreaterThan(0);
     expect(unlisted.getOutput().usage.cost).toMatchObject({
-      input: 0,
-      output: 0,
-      cacheRead: 0,
-      cacheWrite: 0,
-      total: 0,
+      input: null,
+      output: null,
+      cacheRead: null,
+      cacheWrite: null,
+      total: null,
     });
   });
 });
@@ -1121,16 +1149,16 @@ describe("usageReport cost fields on stream output", () => {
     const startEvent = listedEvents.find((e: any) => e.type === "start");
     expect(startEvent?.partial?.usageReport).toBeDefined();
     expect(startEvent.partial.usageReport.costKnown).toBe(true);
-    expect(startEvent.partial.usageReport.costBasis).toBe("api-equivalent");
+    expect(startEvent.partial.usageReport.costBasis).toBe("list-price-estimate");
     // Done is not pushed by the bridge itself; getOutput is the terminal surface.
     const listedOut = listed.getOutput() as any;
     expect(listedOut.usageReport.availability).toBe("reported");
     expect(listedOut.usageReport.costKnown).toBe(true);
-    expect(listedOut.usageReport.costBasis).toBe("api-equivalent");
+    expect(listedOut.usageReport.costBasis).toBe("list-price-estimate");
     expect(listedOut.usageReport.estimatedCost).not.toBeNull();
     expect(listedOut.usageReport.estimatedCost.total).toBeGreaterThan(0);
     expect((listedOut.usage.cost as any).costKnown).toBe(true);
-    expect((listedOut.usage.cost as any).costBasis).toBe("api-equivalent");
+    expect((listedOut.usage.cost as any).costBasis).toBe("list-price-estimate");
     expect(listed.getUsageReport().estimatedCost).toEqual(listedOut.usageReport.estimatedCost);
     expect(listed.getUsageReport().costKnown).toBe(true);
 
@@ -1149,10 +1177,10 @@ describe("usageReport cost fields on stream output", () => {
     const unlistedOut = unlisted.getOutput() as any;
     expect(unlistedOut.usageReport.availability).toBe("reported");
     expect(unlistedOut.usageReport.costKnown).toBe(false);
-    expect(unlistedOut.usageReport.costBasis).toBe("unknown");
+    expect(unlistedOut.usageReport.costBasis).toBe("unavailable");
     expect(unlistedOut.usageReport.estimatedCost).toBeNull();
     expect((unlistedOut.usage.cost as any).costKnown).toBe(false);
-    expect((unlistedOut.usage.cost as any).costBasis).toBe("unknown");
+    expect((unlistedOut.usage.cost as any).costBasis).toBe("unavailable");
     expect(unlisted.getUsageReport().estimatedCost).toBeNull();
     // Context-only frame on a listed model still reports unknown spend, not $0.
     const ctxOnly = createEventBridge(fakeStream([]) as any, fakeModel({ input: 1, output: 2, cacheRead: 0.1, cacheWrite: 0.2 }, "mistral-large-4-0"));
@@ -1168,12 +1196,24 @@ describe("usageReport cost fields on stream output", () => {
     expect(unavailable.contextTokens).toBeNull();
     expect(unavailable.contextSize).toBeNull();
     expect(unavailable.costKnown).toBe(false);
-    expect(unavailable.costBasis).toBe("unknown");
+    expect(unavailable.costBasis).toBe("unavailable");
     expect(unavailable.estimatedCost).toBeNull();
     const listedUnavailable = createUnavailableUsageReport("mistral-large-4-0");
     expect(listedUnavailable.costKnown).toBe(true);
-    expect(listedUnavailable.costBasis).toBe("api-equivalent");
+    expect(listedUnavailable.costBasis).toBe("list-price-estimate");
     expect(listedUnavailable.estimatedCost).toBeNull();
+  });
+
+  it("preserves an explicit unavailable cost basis even for a listed model", () => {
+    const report = createUnavailableUsageReport({
+      id: "mistral-large-4-0",
+      costBasis: "unavailable",
+    });
+    expect(report).toMatchObject({
+      costKnown: false,
+      costBasis: "unavailable",
+      estimatedCost: null,
+    });
   });
 });
 
@@ -1236,11 +1276,11 @@ describe("context-only usage_update populates totalTokens for Pi's context estim
 
     const output = bridge.getOutput();
     expect(output.usage.totalTokens).toBe(650);
-    expect(output.usage.input).toBe(0);
-    expect(output.usage.output).toBe(0);
-    expect(output.usage.cacheRead).toBe(0);
-    expect(output.usage.cacheWrite).toBe(0);
-    expect(output.usage.cost.total).toBe(0);
+    expect(output.usage.input).toBeNull();
+    expect(output.usage.output).toBeNull();
+    expect(output.usage.cacheRead).toBeNull();
+    expect(output.usage.cacheWrite).toBeNull();
+    expect(output.usage.cost.total).toBeNull();
 
     expect((output as any).usageReport).toMatchObject({
       availability: "unavailable",

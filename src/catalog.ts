@@ -9,6 +9,8 @@
  * unsupported request is a refusal, never a silent clamp.
  */
 
+import type { TetherCostBasis } from "pi-tether-core/usage";
+
 /** Effort levels in the order the server advertises them. */
 export const VIBE_EFFORTS = ["off", "low", "medium", "high", "xhigh", "max"] as const;
 export type VibeEffort = (typeof VIBE_EFFORTS)[number];
@@ -188,21 +190,21 @@ export function isModelCostKnown(modelId: string): boolean {
 }
 
 /**
- * Reporting status for a spec or id: `"api-equivalent"` when a list rate is
- * published, `"unknown"` when the model is unlisted (cost stays at the zero
- * placeholder, but reporting must not present it as a known price).
+ * Reporting status for a spec or id: `"list-price-estimate"` when a list rate
+ * is published, `"unavailable"` when the model is unlisted (cost stays at the
+ * zero placeholder, but reporting must not present it as a known price).
  */
-export function modelCostStatus(specOrId: VibeModelSpec | string): "api-equivalent" | "unknown" {
+export function modelCostStatus(specOrId: VibeModelSpec | string): TetherCostBasis {
   if (typeof specOrId === "string") {
-    return isModelCostKnown(specOrId) ? "api-equivalent" : "unknown";
+    return isModelCostKnown(specOrId) ? "list-price-estimate" : "unavailable";
   }
   return typeof specOrId.costKnown === "boolean"
     ? specOrId.costKnown
-      ? "api-equivalent"
-      : "unknown"
+      ? "list-price-estimate"
+      : "unavailable"
     : isModelCostKnown(specOrId.id)
-      ? "api-equivalent"
-      : "unknown";
+      ? "list-price-estimate"
+      : "unavailable";
 }
 
 function specFromRaw(

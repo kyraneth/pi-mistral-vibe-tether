@@ -32,6 +32,7 @@ export interface CliStatus {
   configured?: { model: string; effort?: string };
   loginLinked?: boolean;
   account?: VibeAccountInfo;
+  usageNotice?: string;
   lastRetirement?: string[];
   lastError?: string;
 }
@@ -87,6 +88,7 @@ export function cliStatusLine(s: CliStatus = cliStatus()): string {
     if (account.workspace) lines.push(`workspace: ${account.workspace}`);
     if (account.organization) lines.push(`organization: ${account.organization}`);
   }
+  if (s.usageNotice) lines.push(`usage notice: ${s.usageNotice}`);
   if (s.lastRetirement?.length) lines.push(`last retirement: ${s.lastRetirement.join(", ")}`);
   if (s.lastError) lines.push(`last error: ${s.lastError}`);
   lines.push(`route facts (log-only; set ${STRICT_ENV}=1 to refuse):`);

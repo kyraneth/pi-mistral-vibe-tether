@@ -101,6 +101,21 @@ export function emitDisclosure(input: {
   strictMessage?: string;
 }): void {
   const surface: DisclosureSurface = input.surface ?? "screen";
+  if (surface === "log" && input.dedupe === true) {
+    let first = true;
+    if (input.sessionId) {
+      first = rememberDisclosure(input.sessionId, input.key);
+    } else {
+      const scope = input.reportingScope ?? input.notify ?? input.recordDisclosure;
+      if (scope !== null && scope !== undefined && (typeof scope === "object" || typeof scope === "function")) {
+        first = rememberDisclosureForScope(scope, input.key);
+      }
+    }
+    if (!first) {
+      if (strictTransport()) throw new Error(input.strictMessage ?? input.message);
+      return;
+    }
+  }
   input.recordDisclosure?.({
     key: input.key,
     message: input.message,
@@ -218,6 +233,22 @@ export function slashCommandCollisionDisclosure(command: string): Disclosure {
     key: "vibe-slash-command-collision",
     surface: "log",
     message: `Mistral Vibe ACP intercepts leading slash command ${command}; wrapped prompt text so it reaches the model.`,
+  };
+}
+
+export function unqualifiedUsageVersionDisclosure(agentVersion: string | undefined): Disclosure {
+  const versionLabel = sanitizeUntrustedDiagnostic(agentVersion ?? "") || "unknown";
+  return {
+    key: `vibe-unqualified-usage-version:${versionLabel}`,
+    surface: "log",
+    dedupe: true,
+    detail: {
+      agentVersion: versionLabel,
+      qualifiedCumulativeVersions: ["3.1.5"],
+      qualifiedPerTurnVersions: ["3.2.0"],
+      assumedSemantics: "per-turn-delta-as-3.2.0",
+    },
+    message: `Mistral Vibe ACP reported unqualified or malformed version "${versionLabel}" (verified terminal usage formats: cumulative 3.1.5; per-turn 3.2.0); terminal counters are attributed as per-turn deltas using 3.2.0 arithmetic and flagged unverified instead of withheld, with the raw wire values preserved in usage reconciliation.`,
   };
 }
 

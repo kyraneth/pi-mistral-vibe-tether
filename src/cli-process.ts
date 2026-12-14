@@ -55,7 +55,10 @@ import {
 } from "./process-manager.js";
 import { recordStatus, type VibeAccountInfo } from "./cli-status.js";
 import { sanitizeUntrustedDiagnostic, VibeProcessExitError } from "./errors.js";
-import type { ParkedProcessExitInfo } from "./degradations.js";
+import {
+  unqualifiedUsageVersionDisclosure,
+  type ParkedProcessExitInfo,
+} from "./degradations.js";
 import {
   isAuthorizedNativeSearchTool,
   isValidNativeSearchInput,
@@ -116,8 +119,17 @@ export function isAuthorizedPiTool(
 /** What an attached episode receives. */
 export interface EpisodeSink {
   onUpdate(update: any): void | Promise<void>;
-  /** The ACP prompt terminal (`{stopReason, usage}`). */
-  onPromptResult(result: AcpPromptResult): void | Promise<void>;
+  /**
+   * The ACP prompt terminal (`{stopReason, usage}`) exactly as the transport
+   * reported it, with the session watermark observed before that prompt.
+   * One prompt can span several Pi episodes through tool handoffs, so the
+   * bridge needs the prompt start, not just the episode baseline, to read a
+   * per-turn terminal without re-charging an earlier episode.
+   */
+  onPromptResult(
+    result: AcpPromptResult,
+    promptStartUsage: CumulativeUsageSnapshot,
+  ): void | Promise<void>;
   onHandoffCall(invocation: HandoffInvocation): void | Promise<void>;
   onClose(code: number | null, signal: NodeJS.Signals | null): void | Promise<void>;
   onFatal(error: unknown): void | Promise<void>;
@@ -227,6 +239,32 @@ export async function retireParkedCliProcessesOutsideScope(
   await Promise.all(toRetire.map((cli) => cli.retire([reason])));
 }
 
+/**
+ * Verified Mistral Vibe `agentInfo.version` sets for ACP `PromptResponse.usage`:
+ * - `PER_TURN_USAGE_VERSIONS`: verified to report per-turn deltas (`usage - usage_at_start`).
+ * - `CUMULATIVE_USAGE_VERSIONS`: verified to report session-cumulative totals.
+ * Any unqualified or malformed version is classified as `"unknown"`: its raw
+ * counters are preserved verbatim as evidence, and the bridge normalizes them
+ * with the newest qualified semantics (3.2.0 per-turn deltas) instead of
+ * withholding them, flagging the assumption in the record.
+ */
+export const PER_TURN_USAGE_VERSIONS: ReadonlySet<string> = new Set(["3.2.0"]);
+export const CUMULATIVE_USAGE_VERSIONS: ReadonlySet<string> = new Set(["3.1.5"]);
+
+export type PromptUsageFormat = "per_turn_delta" | "cumulative" | "unknown";
+
+export function classifyPromptUsageFormat(agentVersion: string | undefined): PromptUsageFormat {
+  if (typeof agentVersion !== "string") return "unknown";
+  const normalized = agentVersion.trim();
+  if (PER_TURN_USAGE_VERSIONS.has(normalized)) return "per_turn_delta";
+  if (CUMULATIVE_USAGE_VERSIONS.has(normalized)) return "cumulative";
+  return "unknown";
+}
+
+export function promptUsageIsPerTurnDelta(agentVersion: string | undefined): boolean {
+  return classifyPromptUsageFormat(agentVersion) === "per_turn_delta";
+}
+
 export class CliProcess {
   readonly piSessionId: string;
   readonly requestSignature: string;
@@ -243,6 +281,8 @@ export class CliProcess {
   compactionTainted = false;
   retired = false;
   attestedScope: VibeCatalogScope | undefined;
+  /** Server version from ACP `initialize.agentInfo.version`. */
+  agentVersion = "unknown";
   /** ACP session id (the transport's own handle). */
   acpSessionId = "";
   readonly sessionKey: string;
@@ -408,7 +448,14 @@ export class CliProcess {
         typeof initialized?.agentInfo?.name === "string"
           ? initialized.agentInfo.name
           : "vibe-acp";
-      recordStatus({ agentVersion, agentName });
+      recordStatus({
+        agentVersion,
+        agentName,
+        usageNotice:
+          classifyPromptUsageFormat(agentVersion) === "unknown"
+            ? unqualifiedUsageVersionDisclosure(agentVersion).message
+            : undefined,
+      });
 
       // 8: session/new.
       const opened = await client.request("session/new", {
@@ -616,6 +663,7 @@ export class CliProcess {
       }
 
       instance = new CliProcess(proc, client, input, toolsPath, acpKey, getStderr, { incarnationRoot, vibeHome, verifyLogin });
+      instance.agentVersion = agentVersion;
       instance.attestedScope = verifiedScope ? { ...verifiedScope } : undefined;
       instance.acpSessionId = acpSessionId;
       if (instance.nativeSearchEnabled) {
@@ -823,6 +871,7 @@ export class CliProcess {
       throw new Error("vibe-acp session already has a prompt in flight");
     }
     this.promptInFlight = true;
+    const promptStartUsage = this.usageWatermark.current();
     this.client
       .request("session/prompt", {
         sessionId: this.acpSessionId,
@@ -831,7 +880,9 @@ export class CliProcess {
       .then((result: AcpPromptResult) => {
         this.promptInFlight = false;
         if (this.retired) return;
-        this.sink?.onPromptResult(result ?? {});
+        // The terminal stays exactly as reported (true wire counters); the
+        // bridge owns lifting a per-turn shape into session-cumulative space.
+        this.sink?.onPromptResult(result ?? {}, promptStartUsage);
       })
       .catch((error: unknown) => {
         this.promptInFlight = false;

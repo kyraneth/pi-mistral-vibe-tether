@@ -627,7 +627,7 @@ describe("pi-context", () => {
 
   it("wraps leading slash commands and returns the matched command", () => {
     expect(VIBE_SLASH_COMMANDS).toEqual([
-      "/help", "/compact", "/reload", "/log", "/mcp", "/proxy-setup", "/retry", "/leanstall", "/unleanstall", "/data-retention",
+      "/help", "/compact", "/reload", "/log", "/mcp", "/proxy-setup", "/retry", "/leanstall", "/unleanstall", "/data-retention", "/usage",
     ]);
     const wrapped = guardLeadingSlashCommand("/compact now please");
     expect(wrapped.matchedCommand).toBe("/compact");
@@ -1849,7 +1849,7 @@ describe("usageReport honesty", () => {
     installFakeAcp("context-only");
     const out: any = await runTurn(MODEL, { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] }, { sessionId: "pr8-context-only", ...harness() });
     expect(out.stopReason).toBe("stop");
-    expect([out.usage.input, out.usage.output, out.usage.cacheRead]).toEqual([0, 0, 0]);
+    expect([out.usage.input, out.usage.output, out.usage.cacheRead]).toEqual([null, null, null]);
     expect(out.usage.totalTokens).toBe(650);
     const report = (out as any).usageReport;
     expect(report.availability).toBe("unavailable");
@@ -1858,7 +1858,7 @@ describe("usageReport honesty", () => {
     expect(report.contextSize).toBe(1000);
     expect(report.estimatedCost).toBeNull();
   }, 30_000);
-  it("unlisted model reports costKnown false and unknown basis", async () => {
+  it("unlisted model reports costKnown false and unavailable basis", async () => {
     writeHostLogin();
     installFakeAcp("chat");
     const unlisted: any = { ...MODEL, id: "unlisted-model-xyz" };
@@ -1866,7 +1866,7 @@ describe("usageReport honesty", () => {
     expect(out.stopReason).toBe("stop");
     const report = (out as any).usageReport;
     expect(report.costKnown).toBe(false);
-    expect(report.costBasis).toBe("unknown");
+    expect(report.costBasis).toBe("unavailable");
     expect(report.estimatedCost).toBeNull();
   }, 30_000);
 });
