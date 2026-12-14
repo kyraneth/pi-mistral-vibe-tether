@@ -1,10 +1,18 @@
 # pi-mistral-vibe-tether
 
-Use your Mistral Vibe subscription in [Pi](https://pi.dev) through Mistral’s official Vibe client. You keep your Pi conversation, tools and extensions without setting up a separate API key.
+Use your Mistral Vibe subscription in [Pi](https://pi.dev) through the official Vibe client; Pi runs your tools and keeps your history, with Pi's system prompt preserved, plus the client's own guidance and tether instructions.
 
 ## How it works
 
-The tether asks `vibe-app-server` which models your account can use and sends prompts through `vibe-acp`. Vibe adds its own guidance to Pi’s system prompt. Its built-in file and shell tools are disabled, so Pi runs your tools and keeps the history.
+- **Client:** Uses the official Vibe client.
+- **Access:** Uses your Mistral Vibe subscription.
+- **System prompt:** Preserves Pi's system prompt text byte for byte.
+- **Client guidance:** The client adds its own instructions or context.
+- **Tether note:** The tether adds its own instructions to the system prompt.
+- **Tools:** Pi runs your tools.
+- **History:** Pi keeps your conversation history.
+
+The tether asks `vibe-app-server` which models your account can use and sends prompts through `vibe-acp`. Vibe adds its own guidance around the preserved Pi text. Its built-in file and shell tools are disabled; the tether adds routing instructions when Pi tools are available.
 
 ```mermaid
 flowchart LR
@@ -96,7 +104,7 @@ This independent extension isn’t a Mistral product. Check the terms and allowa
 
 ## Versions
 
-**0.1.3** adds Vibe 3.2.0 usage reporting and keeps the last model list through temporary account-check failures. [Changelog](https://github.com/kyraneth/pi-mistral-vibe-tether/blob/main/CHANGELOG.md) · [Releases](https://github.com/kyraneth/pi-mistral-vibe-tether/releases)
+**0.1.4** updates the description to match how the connector handles Pi’s prompt, tools and history. [Changelog](https://github.com/kyraneth/pi-mistral-vibe-tether/blob/main/CHANGELOG.md) · [Releases](https://github.com/kyraneth/pi-mistral-vibe-tether/releases)
 
 Part of the Pi tether family:
 

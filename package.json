@@ -1,7 +1,18 @@
 {
   "name": "pi-mistral-vibe-tether",
-  "version": "0.1.3",
-  "description": "Use your Mistral Vibe subscription in Pi through the official Vibe client while Pi runs your tools.",
+  "version": "0.1.4",
+  "description": "Use your Mistral Vibe subscription in Pi through the official Vibe client; Pi runs your tools and keeps your history, with Pi's system prompt preserved, plus the client's own guidance and tether instructions.",
+  "piTether": {
+    "prompt": "exact",
+    "tools": "pi",
+    "history": "pi",
+    "client": "official Vibe client",
+    "subscription": "Mistral Vibe",
+    "additions": [
+      "client-guidance",
+      "tether-note"
+    ]
+  },
   "main": "index.ts",
   "keywords": [
     "pi",
@@ -33,7 +44,7 @@
   },
   "dependencies": {
     "cross-spawn": "^7.0.6",
-    "pi-tether-core": "0.1.3"
+    "pi-tether-core": "0.1.4"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "1.5.0",

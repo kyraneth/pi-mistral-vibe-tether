@@ -1,0 +1,20 @@
+{
+  "npmDescription": "Use your Mistral Vibe subscription in Pi through the official Vibe client; Pi runs your tools and keeps your history, with Pi's system prompt preserved, plus the client's own guidance and tether instructions.",
+  "keywords": [
+    "pi",
+    "pi-package",
+    "mistral",
+    "mistral-vibe",
+    "agent-client-protocol",
+    "provider"
+  ],
+  "githubDescription": "Use your Mistral Vibe subscription in Pi through the official Vibe client; Pi runs your tools and keeps your history, with Pi's system prompt preserved, plus the client's own guidance and tether instructions.",
+  "githubTopics": [
+    "pi",
+    "pi-package",
+    "mistral",
+    "mistral-vibe",
+    "agent-client-protocol"
+  ],
+  "homepage": "https://github.com/kyraneth/pi-mistral-vibe-tether"
+}

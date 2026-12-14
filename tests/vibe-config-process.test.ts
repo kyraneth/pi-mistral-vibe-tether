@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { assertTetherPrompt } from "pi-tether-core/description";
+import { PERMANENT_ROUTE_FACTS } from "../src/degradations.js";
 import { once } from "node:events";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -86,8 +88,8 @@ describe("session vibe home staging", () => {
     expect(config).toContain("generate_titles = false");
   });
 
-  it("appends the programmatic MCP routing note when tool names are given", async () => {
-    const prompt = "You are Pi.";
+  it("preserves the declared Pi prompt bytes and adds the routing note when tools exist", async () => {
+    const prompt = "You are Pi. Preserve café and trailing spaces.  \n";
     const home = await stageSessionVibeHome({
       sessionId: "sess-routing",
       systemPrompt: prompt,
@@ -96,8 +98,13 @@ describe("session vibe home staging", () => {
     });
     const note = "[Tool transport note: Vibe's built-in direct tools (read_file, write_file, edit, bash, grep, glob, web_fetch, skill) are disabled in this session. Every Pi tool is mounted on the `mcp_pi` programmatic MCP namespace and must be invoked via `run_typescript` as `await tools.mcp_pi.<name>(args)` (use `search_tool_functions` with query \"mcp_pi\" to inspect parameter schemas). Available Pi tools: read, edit, bash.]";
     const staged = readFileSync(join(home, "prompts", "pi.md"), "utf8");
-    expect(staged).toBe(`${prompt}\n\n${note}`);
-    expect(staged.startsWith(prompt)).toBe(true);
+    assertTetherPrompt(new URL("../", import.meta.url), {
+      original: prompt,
+      stagedSystem: staged,
+      tetherSuffix: `\n\n${note}`,
+      // This permanent disclosure records client assembly beyond prompts/pi.md.
+      clientGuidanceSource: PERMANENT_ROUTE_FACTS.find((fact) => fact.includes("adds its own harness capability guidance")),
+    });
   });
 
   it("keeps the prompt byte-for-byte without tool names or when tools are disabled", async () => {
