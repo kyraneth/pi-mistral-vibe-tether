@@ -122,6 +122,23 @@ export function sanitizeUntrustedDiagnostic(raw: string): string {
   return cleaned;
 }
 
+/**
+ * Vibe started its own automatic compaction during a turn and the tether
+ * stopped the turn. Worded as a context overflow ("exceeds the context
+ * window") so Pi compacts its own history and retries, instead of the model
+ * answering from Vibe's summary.
+ */
+export class VibeCompactionStoppedError extends Error {
+  readonly threshold?: number;
+  constructor(threshold?: number) {
+    super(
+      `Mistral Vibe started its own automatic compaction: by its size estimate this request exceeds the context window it serves without summarizing (compaction threshold ${threshold ?? "unknown"} tokens). The tether stopped the turn so the model does not answer from Vibe's summary; Pi can compact its own history and retry.`,
+    );
+    this.name = "VibeCompactionStoppedError";
+    this.threshold = threshold;
+  }
+}
+
 export class VibeProcessExitError extends Error {
   readonly exitCode: number | null;
   readonly signal: NodeJS.Signals | null;
@@ -179,7 +196,12 @@ function parseNumericExitCode(token: string): number | null {
 
 /** Classify an ACP or process cause without conflating quota, rate and overflow. */
 export function classifyVibeError(error: unknown): ClassifiedVibeError {
-  // First, typed process exit wins over every text pattern.
+  // The tether's own compaction stop is an overflow by construction; its
+  // threshold digits must never match quota/rate prose such as 402 or 429.
+  if (error instanceof VibeCompactionStoppedError) {
+    return { kind: "context_overflow", message: error.message, retryable: false };
+  }
+  // Typed process exit wins over every text pattern.
   if (error instanceof VibeProcessExitError) {
     return {
       kind: error.signal ? "signal_kill" : "exit",
@@ -282,6 +304,7 @@ export function classifyVibeError(error: unknown): ClassifiedVibeError {
 
 /** The user-facing sentence for a classified cause. */
 export function formatVibeError(error: unknown): string {
+  if (error instanceof VibeCompactionStoppedError) return sanitizeUntrustedDiagnostic(error.message);
   const classified = classifyVibeError(error);
   switch (classified.kind) {
     case "signal_kill":

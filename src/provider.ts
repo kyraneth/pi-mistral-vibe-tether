@@ -23,7 +23,6 @@ import {
   VIBE_MAX_PROMPT_IMAGES,
   countBlockImages,
   guardLeadingSlashCommand,
-  hasOlderImages,
   hasPromptBlockSeparation,
   hasThinkingBlocks,
   hasWarmImageWindowOverflow,
@@ -71,6 +70,7 @@ import { createEventBridge, createUnavailableUsageReport, PROVIDER_ID } from "./
 import type { ToolDefinition } from "./mcp-config.js";
 import { startHandoffBroker, type HandoffResult } from "./handoff-broker.js";
 import {
+  VibeCompactionStoppedError,
   VibeProcessExitError,
   classifyVibeError,
   formatVibeError,
@@ -137,6 +137,7 @@ export function buildRequestSignature(input: {
   systemPrompt: string;
   tools: readonly ToolDefinition[];
   nativeSearch?: boolean;
+  autoCompactThreshold?: number;
 }): string {
   return requestSignature([
     input.modelId,
@@ -144,6 +145,9 @@ export function buildRequestSignature(input: {
     input.systemPrompt,
     JSON.stringify(input.tools),
     ...(input.nativeSearch === true ? ["native-search:web_search,open_url"] : []),
+    // A parked process keeps the threshold it was staged with; a changed
+    // window must start a new process rather than let Vibe compact first.
+    ...(input.autoCompactThreshold !== undefined ? [`auto-compact-threshold:${input.autoCompactThreshold}`] : []),
   ]);
 }
 
@@ -365,12 +369,14 @@ export function streamViaAcp(
       );
     }
 
+    const autoCompactThreshold = spec?.vibeAutoCompactThreshold;
     const requestSignatureValue = buildRequestSignature({
       modelId: model.id,
       effort,
       systemPrompt,
       tools,
       nativeSearch,
+      autoCompactThreshold,
     });
 
     // Resolve the parked session and classify this call.
@@ -621,6 +627,7 @@ export function streamViaAcp(
                 tools,
                 handoffSocket,
                 modelId: model.id,
+                autoCompactThreshold,
                 effort,
                 signal: options?.signal,
                 nativeSearch,
@@ -686,7 +693,8 @@ export function streamViaAcp(
         if (mode === "spawn") {
           if (spawnPrior.length > 0) {
             emit(coldReplayDisclosure({ omittedThinking: hasThinkingBlocks(spawnPrior) }));
-            if (hasOlderImages(messages)) emit(olderImagesDisclosure());
+            // A replay prompt over 8 images was refused above, so every
+            // replayed image reaches Vibe: nothing is replaced on this path.
           }
         } else if (mode === "turn") {
           if (hasWarmImageWindowOverflow(messages)) emit(olderImagesDisclosure());
@@ -747,6 +755,7 @@ export function streamViaAcp(
           tools,
           handoffSocket,
           modelId: model.id,
+          autoCompactThreshold,
           effort,
           signal: options?.signal,
           nativeSearch,
@@ -760,8 +769,11 @@ export function streamViaAcp(
     openedCli = live;
     let finished = false;
     let aborted = false;
-    let compactionFailed = false;
-    let compactionTaintedDuringTurn = false;
+    // Pi owns compaction. Once Vibe starts its own, the turn is stopped and
+    // ends as a context overflow, so the model never answers from Vibe's
+    // summary and Pi can compact its own history and retry.
+    let compactionStopped = false;
+    const compactionThreshold = spec?.vibeAutoCompactThreshold;
     let resolveFinished!: () => void;
     const finishedPromise = new Promise<void>((resolve) => {
       resolveFinished = resolve;
@@ -771,16 +783,17 @@ export function streamViaAcp(
       usageFormat: classifyPromptUsageFormat(live.agentVersion),
       agentVersion: live.agentVersion,
       onCompactionDetected: () => {
-        try {
-          emit(autoCompactionDisclosure());
-        } catch (error) {
-          compactionFailed = true;
-          live.cancel();
-          live.markCompactionTainted();
-          throw error;
-        }
-        compactionTaintedDuringTurn = true;
+        if (compactionStopped) return;
+        compactionStopped = true;
+        // Cancel before Vibe's summary call finishes and before the model
+        // answers from that summary.
+        live.cancel();
         live.markCompactionTainted();
+        try {
+          emit(autoCompactionDisclosure(compactionThreshold));
+        } catch {
+          /* strict mode: the disclosure is recorded and the turn is refused below either way */
+        }
       },
     });
 
@@ -796,9 +809,9 @@ export function streamViaAcp(
       cleanupAbortListener();
       const output = bridge.getOutput();
       live.detach();
-      if (ephemeral || compactionTaintedDuringTurn) {
+      if (ephemeral) {
         try {
-          await live.retire([ephemeral ? "ephemeral" : "compactionTainted"]);
+          await live.retire(["ephemeral"]);
         } catch {
           /* retirement records its own status; the turn still ends */
         }
@@ -806,6 +819,10 @@ export function streamViaAcp(
       stream.push({ type: "done", reason, message: { ...output, stopReason: reason } });
       stream.end();
       resolveFinished();
+    }
+
+    async function endCompactionStopped() {
+      await endWithError(new VibeCompactionStoppedError(compactionThreshold), "error", ["auto_compaction"]);
     }
 
     async function endWithError(error: unknown, reason: "error" | "aborted", retirement: string[]) {
@@ -864,14 +881,17 @@ export function streamViaAcp(
           await endWithError(
             aborted ? new Error("Request aborted") : error,
             aborted ? "aborted" : "error",
-            ["auto_compaction"],
+            ["update_error"],
           );
         }
       },
       async onPromptResult(result, promptStartUsage) {
         if (finished) return;
-        if (compactionFailed) {
-          await endWithError(new Error("Mistral Vibe automatic compaction refusal."), "error", ["auto_compaction"]);
+        if (compactionStopped) {
+          // Keep Vibe's terminal usage on the error message: what the stopped
+          // turn cost is recorded, never withheld.
+          bridge.applyResult(result, promptStartUsage);
+          await endCompactionStopped();
           return;
         }
         bridge.applyResult(result, promptStartUsage);
@@ -925,9 +945,9 @@ export function streamViaAcp(
       },
       async onHandoffCall(invocation) {
         if (finished) return;
-        if (aborted) {
+        if (aborted || compactionStopped) {
           invocation.respond({
-            content: [{ type: "text", text: "Pi aborted this turn; tool not executed" }],
+            content: [{ type: "text", text: aborted ? "Pi aborted this turn; tool not executed" : "Pi stopped this turn when Vibe started automatic compaction; tool not executed" }],
             isError: true,
           });
           return;
@@ -951,11 +971,19 @@ export function streamViaAcp(
       },
       async onClose(code, signal) {
         if (finished) return;
+        if (compactionStopped) {
+          await endCompactionStopped();
+          return;
+        }
         const stderr = live.stderr();
         await endWithError(new VibeProcessExitError({ code, signal, stderr }), "error", ["exit"]);
       },
       async onFatal(error) {
         if (finished) return;
+        if (compactionStopped && !aborted) {
+          await endCompactionStopped();
+          return;
+        }
         await endWithError(error, aborted ? "aborted" : "error", ["episode_error"]);
       },
     };
@@ -990,14 +1018,8 @@ export function streamViaAcp(
       }
     }
 
-    // Non-strict compaction that did not stop the turn: the tainted session
-    // retires in the finally below once the terminal lands; a parked clean
-    // session stays for the next turn.
     void finishedPromise.finally(() => {
       cleanupAbortListener();
-      if (compactionTaintedDuringTurn && !finished) {
-        void live.retire(["compactionTainted"]);
-      }
     });
 
     await finishedPromise;

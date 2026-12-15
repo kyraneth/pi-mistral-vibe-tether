@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+- Register each model's served context window less Pi's compaction headroom instead of the catalog's default compaction point. Each session now stages the model's Vibe `auto_compact_threshold` at the highest value Vibe accepts for its window (window minus `min(24,000, window/4)`), and Pi's window stays 16,000 tokens below it, so Pi still compacts first. DeepSeek V4.1 Flash and other 1,048,576-token models move from 384,000 to 1,008,576 tokens; 262,144-token models from 186,144 to 222,144. A parked `vibe-acp` process is replaced when its staged threshold no longer matches the catalog.
+- Stop the turn when Vibe starts its own automatic compaction, in every mode: cancel immediately (before the summary call or any answer from it), deny any permission Vibe asks for afterwards, retire the session, and end with a non-retryable context-overflow error that Pi's own compact-and-retry recognizes, keeping Vibe's reported usage on the error message, attributed against the prompt-start usage watermark so a stopped turn that spans a tool handoff is not charged twice. Previously the model answered from Vibe's summary and the turn ended as a normal reply.
+- Correct the older-image notice to Vibe 3.1.5's actual rule: each request carries only the 8 most recent images and each older one is replaced with a short text note. The notice now appears only when a warm session's images exceed that window, and no longer on cold replays, where every replayed image is sent.
+
 ## 0.1.4
 
 - Keep the npm description, README tagline and release card in sync with how the connector handles Pi’s prompt, tools and history. Update the shared core dependency to 0.1.4.

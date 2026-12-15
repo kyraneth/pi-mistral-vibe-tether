@@ -23,6 +23,7 @@ import {
   validateCliPresence,
 } from "../src/process-manager.js";
 import { cleanupRuntimeDir, resetRuntimeDirForTests, runtimeDir } from "../src/runtime-dir.js";
+import { buildRequestSignature } from "../src/provider.js";
 
 const tempDirs: string[] = [];
 
@@ -129,6 +130,53 @@ describe("session vibe home staging", () => {
       toolNames: [],
     });
     expect(readFileSync(join(emptyNames, "prompts", "pi.md"), "utf8")).toBe(prompt);
+  });
+
+  it("stages the active model's compaction threshold as a sparse per-model patch after all top-level keys", async () => {
+    const home = await stageSessionVibeHome({
+      sessionId: "sess-threshold",
+      systemPrompt: "Prompt",
+      hasTools: true,
+      activeModel: "deepseek-v4-1-flash-1017",
+      autoCompactThreshold: 1_024_576,
+      nativeSearch: true,
+    });
+    const config = readFileSync(join(home, "config.toml"), "utf8");
+    expect(config).toContain('[[models]]\nalias = "deepseek-v4-1-flash-1017"\nauto_compact_threshold = 1024576\n');
+    // TOML: keys after the first table header belong to that table, so every
+    // top-level key must precede it.
+    const firstTable = config.search(/^\[/m);
+    expect(config.indexOf('active_model = "deepseek-v4-1-flash-1017"')).toBeLessThan(firstTable);
+    expect(config.indexOf("enable_mcp = true")).toBeLessThan(firstTable);
+    // The patch names only alias and threshold, so Vibe keeps the catalog's window.
+    expect(config).not.toContain("max_context_length");
+  });
+
+  it("stages no per-model patch without a known threshold or active model", async () => {
+    const noThreshold = await stageSessionVibeHome({
+      sessionId: "sess-no-threshold",
+      systemPrompt: "Prompt",
+      hasTools: false,
+      activeModel: "m",
+    });
+    expect(readFileSync(join(noThreshold, "config.toml"), "utf8")).not.toContain("[[models]]");
+    const noModel = await stageSessionVibeHome({
+      sessionId: "sess-no-model",
+      systemPrompt: "Prompt",
+      hasTools: false,
+      autoCompactThreshold: 238_144,
+    });
+    expect(readFileSync(join(noModel, "config.toml"), "utf8")).not.toContain("[[models]]");
+  });
+
+  it("starts a new process when the staged threshold changes", () => {
+    const base = { modelId: "m", systemPrompt: "p", tools: [] };
+    expect(buildRequestSignature({ ...base, autoCompactThreshold: 384_000 })).not.toBe(
+      buildRequestSignature({ ...base, autoCompactThreshold: 1_024_576 }),
+    );
+    expect(buildRequestSignature({ ...base, autoCompactThreshold: 1_024_576 })).toBe(
+      buildRequestSignature({ ...base, autoCompactThreshold: 1_024_576 }),
+    );
   });
 
   it("disables tools and MCP for a tool-less session", async () => {

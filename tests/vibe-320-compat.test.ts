@@ -104,6 +104,7 @@ function writeFakeAcp(dir: string, options: {
     text: string;
     usageUpdateBeforeTool?: { promptTokens: number; completionTokens: number; cachedTokens: number };
     toolCall?: { name: string; args: Record<string, unknown> };
+    compactionAfterTool?: boolean;
     promptUsage: { inputTokens: number; outputTokens: number; cachedReadTokens?: number | null };
   }>;
 }): string {
@@ -236,6 +237,16 @@ rl.on("line", async (line) => {
     }
     if (turn.toolCall && mcpServer) {
       await callMcpTool(mcpServer, turn.toolCall.name, turn.toolCall.args);
+    }
+    if (turn.compactionAfterTool) {
+      send({
+        jsonrpc: "2.0",
+        method: "session/update",
+        params: {
+          sessionId,
+          update: { sessionUpdate: "tool_call", toolCallId: "compact-1", title: "Compacting context", _meta: { checkpoint_kind: "compaction" } },
+        },
+      });
     }
     send({
       jsonrpc: "2.0",
@@ -537,6 +548,114 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
     );
     const m2b = await s2b.result();
     expect(m2b.stopReason).toBe("stop");
+    expect(m2b.usage.input).toBe(0);
+    expect(m2b.usage.cacheRead).toBe(600);
+    expect(m2b.usage.output).toBe(70);
+  });
+
+  it("charges only the second episode when Vibe compaction stops a 3.2.0 turn after a tool handoff", async () => {
+    const dir = makeTempDir("vibe-320-handoff-compact-");
+    const sourceHome = join(dir, "source-vibe");
+    mkdirSync(sourceHome, { recursive: true });
+    writeFileSync(join(sourceHome, ".env"), "MISTRAL_API_KEY=placeholder\n", "utf8");
+
+    const binDir = writeFakeAcp(dir, {
+      agentVersion: "3.2.0",
+      usageMode: "delta",
+      turns: [
+        {
+          text: "turn-one-ok",
+          promptUsage: { inputTokens: 1000, outputTokens: 200, cachedReadTokens: 400 },
+        },
+        {
+          // Turn 2: Episode 1 emits cumulative usage_update (1500/260/700 -> delta 500 total input, 300 cache, 200 fresh, 60 output).
+          // Episode 2 completes Turn 2 with whole-turn delta (1100/130/900 -> cumulative 2100/330/1300 -> Episode 2 delta: 600 total input, 600 cache, 0 fresh, 70 output).
+          text: "turn-two-after-tool",
+          usageUpdateBeforeTool: { promptTokens: 1500, completionTokens: 260, cachedTokens: 700 },
+          toolCall: { name: "echo_tool", args: { value: "hi" } },
+          compactionAfterTool: true,
+          promptUsage: { inputTokens: 1100, outputTokens: 130, cachedReadTokens: 900 },
+        },
+      ],
+    });
+
+    setEnv("PI_MISTRAL_VIBE_TETHER_CLI", join(binDir, "vibe-acp"));
+    setEnv("PI_MISTRAL_VIBE_TETHER_SOURCE_VIBE_HOME", sourceHome);
+    setVibeCatalog([MODEL_SPEC]);
+    const scope = {
+      endpoint: "https://api.mistral.ai/v1",
+      accountId: "acct-320",
+      workspaceId: "ws-320",
+      organizationId: "org-320",
+    };
+    setActiveCatalogScope(scope);
+
+    const tools = [{ name: "echo_tool", description: "Echo", parameters: { type: "object", properties: { value: { type: "string" } } } }];
+    const sessionId = "pi-sess-320-handoff-compact";
+
+    const s1 = streamViaAcp(
+      PI_MODEL,
+      {
+        systemPrompt: "Use tools when asked.",
+        tools,
+        messages: [{ role: "user", content: "Turn 1", timestamp: Date.now() }],
+      } as any,
+      { sessionId, verifyScope: true, expectedScope: scope } as any,
+    );
+    const m1 = await s1.result();
+    expect(m1.stopReason).toBe("stop");
+    expect(m1.usage.input).toBe(600);
+    expect(m1.usage.cacheRead).toBe(400);
+    expect(m1.usage.output).toBe(200);
+
+    const s2a = streamViaAcp(
+      PI_MODEL,
+      {
+        systemPrompt: "Use tools when asked.",
+        tools,
+        messages: [
+          { role: "user", content: "Turn 1", timestamp: Date.now() },
+          m1,
+          { role: "user", content: "Run echo_tool", timestamp: Date.now() },
+        ],
+      } as any,
+      { sessionId, verifyScope: true, expectedScope: scope } as any,
+    );
+    const m2a = await s2a.result();
+    expect(m2a.stopReason).toBe("toolUse");
+    expect(m2a.usage.input).toBe(200);
+    expect(m2a.usage.cacheRead).toBe(300);
+    expect(m2a.usage.output).toBe(60);
+
+    const toolCall = m2a.content.find((b: any) => b.type === "toolCall") as any;
+    const s2b = streamViaAcp(
+      PI_MODEL,
+      {
+        systemPrompt: "Use tools when asked.",
+        tools,
+        messages: [
+          { role: "user", content: "Turn 1", timestamp: Date.now() },
+          m1,
+          { role: "user", content: "Run echo_tool", timestamp: Date.now() },
+          m2a,
+          {
+            role: "toolResult",
+            toolCallId: toolCall.id,
+            toolName: "echo_tool",
+            content: [{ type: "text", text: "hi" }],
+            isError: false,
+            timestamp: Date.now(),
+          },
+        ],
+      } as any,
+      { sessionId, verifyScope: true, expectedScope: scope } as any,
+    );
+    const m2b = await s2b.result();
+    // Vibe compacted after the tool result: the tether stops the turn as an
+    // overflow, and the kept terminal usage is still lifted against the
+    // prompt-start watermark, so episode 1 is not charged a second time.
+    expect(m2b.stopReason).toBe("error");
+    expect(m2b.errorMessage).toContain("started its own automatic compaction");
     expect(m2b.usage.input).toBe(0);
     expect(m2b.usage.cacheRead).toBe(600);
     expect(m2b.usage.output).toBe(70);

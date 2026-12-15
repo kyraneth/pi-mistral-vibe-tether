@@ -317,6 +317,21 @@ async function handlePrompt(id, params) {
     process.exit(3);
     return;
   }
+  if (scenario === "compaction-then-permission") {
+    // Vibe keeps going after cancel and asks for a tool that is normally allowed.
+    sendUpdate({ sessionUpdate: "tool_call", toolCallId: "compact-1", title: "Compacting context", _meta: { checkpoint_kind: "compaction" } });
+    const ans = await serverRequest("session/request_permission", {
+      sessionId,
+      toolCall: { toolCallId: "call-late", _meta: { tool_name: "mcp_pi.read" } },
+      options: [
+        { optionId: "allow-1", kind: "allow_once", name: "Allow once" },
+        { optionId: "deny-1", kind: "reject_once", name: "Deny once" },
+      ],
+    });
+    log({ dir: "permission", callId: "call-late", toolName: "mcp_pi.read", answer: ans });
+    send({ jsonrpc: "2.0", id, result: { stopReason: "cancelled", usage: usageFor() } });
+    return;
+  }
   if (scenario === "compaction") {
     sendUpdate({ sessionUpdate: "tool_call", toolCallId: "compact-1", title: "Compacting conversation history...", _meta: { checkpoint_kind: "compaction" } });
     sendUpdate({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "answer after compaction" } });
@@ -883,41 +898,57 @@ describe("scenario 4: large Pi tool result spill", () => {
 });
 
 describe("scenario 5: Vibe auto-compaction", () => {
-  it("discloses compaction, retires the session, and refuses in strict mode", async () => {
+  it("stops the turn as a context overflow Pi recovers from", async () => {
     writeHostLogin();
-    installFakeAcp("compaction");
+    const fake = installFakeAcp("compaction");
     const h = harness();
     const sessionId = "e2e-compact";
-    const msg1: any = await runTurn(
-      MODEL,
-      { systemPrompt: "sys", messages: [{ role: "user", content: "first", timestamp: Date.now() }], tools: [] },
-      { sessionId, notify: h.notify, recordDisclosure: h.recordDisclosure },
-    );
-    expect(msg1.stopReason).toBe("stop");
-    expect(h.ledger.some((e) => e.key === "vibe-auto-compaction" && (e as any).surface === "screen")).toBe(true);
-    expect(h.notified.some((m) => m.includes("ran automatic compaction"))).toBe(true);
-    // Log-only system overhead on this turn must not notify.
-    expect(h.notified.filter((m) => m.includes("harness capability guidance"))).toHaveLength(0);
-    // The tainted session retires when the turn ends, so the count drops.
-    expect(activeCliProcessCount()).toBe(0);
+    {
+      const msg: any = await runTurn(
+        MODEL,
+        { systemPrompt: "sys", messages: [{ role: "user", content: "first", timestamp: Date.now() }], tools: [] },
+        { sessionId, notify: h.notify, recordDisclosure: h.recordDisclosure },
+      );
+      // Never a normal answer from Vibe's summary: an overflow error Pi's own
+      // compact-and-retry recognizes, in every mode.
+      expect(msg.stopReason).toBe("error");
+      expect(msg.errorMessage).toContain("started its own automatic compaction");
+      expect(isContextOverflow(msg)).toBe(true);
+      // The stopped turn's usage is kept, not withheld.
+      expect(msg.usage.input + msg.usage.cacheRead).toBeGreaterThan(0);
+      // Cancelled right after the compaction update, before the terminal.
+      const log = readFakeLog(fake.log);
+      const cancelAt = log.findIndex((e: any) => e.dir === "cancel");
+      expect(cancelAt).toBeGreaterThanOrEqual(0);
+      expect(h.ledger.some((e) => e.key === "vibe-auto-compaction" && (e as any).surface === "screen")).toBe(true);
+      expect(h.notified.some((m) => m.includes("stopped the turn"))).toBe(true);
+      expect(h.notified.filter((m) => m.includes("harness capability guidance"))).toHaveLength(0);
+      // The compacted Vibe session is retired, never reused.
+      expect(activeCliProcessCount()).toBe(0);
+    }
+  }, 60_000);
 
-    // Strict mode refuses the compaction turn.
+  it("denies permissions Vibe asks for after compaction starts, and ends as an overflow", async () => {
     writeHostLogin();
-    installFakeAcp("compaction");
-    process.env[STRICT_ENV] = "1";
-    const hs = harness();
-    const sm: any = await runTurn(
+    const fake = installFakeAcp("compaction-then-permission");
+    const h = harness();
+    const msg: any = await runTurn(
       MODEL,
-      { systemPrompt: "sys", messages: [{ role: "user", content: "first", timestamp: Date.now() }], tools: [] },
-      { sessionId: "e2e-compact-strict", notify: hs.notify, recordDisclosure: hs.recordDisclosure },
+      // A declared Pi tool, which would be allowed on a normal turn.
+      { systemPrompt: "sys", messages: [{ role: "user", content: "first", timestamp: Date.now() }], tools: [READ_TOOL] },
+      { sessionId: "e2e-compact-perm", notify: h.notify, recordDisclosure: h.recordDisclosure },
     );
-    expect(sm.stopReason).toBe("error");
-    delete process.env[STRICT_ENV];
+    expect(msg.stopReason).toBe("error");
+    expect(isContextOverflow(msg)).toBe(true);
+    const perms = readFakeLog(fake.log).filter((e: any) => e.dir === "permission");
+    expect(perms).toHaveLength(1);
+    expect(perms[0].answer.outcome.outcome).toBe("cancelled");
+    expect(activeCliProcessCount()).toBe(0);
   }, 60_000);
 });
 
 describe("scenario 6: cold history replay", () => {
-  it("replays prior turns on a fresh session and discloses cold replay and older images", async () => {
+  it("replays prior turns on a fresh session with their images and discloses only the cold replay", async () => {
     writeHostLogin();
     const fake = installFakeAcp("chat");
     const h = harness();
@@ -934,9 +965,11 @@ describe("scenario 6: cold history replay", () => {
     const msg: any = await runTurn(MODEL, withImage, { sessionId, notify: h.notify, recordDisclosure: h.recordDisclosure });
     expect(msg.stopReason).toBe("stop");
     expect(h.ledger.some((e) => e.key === "vibe-cold-replay" && (e as any).surface === "screen")).toBe(true);
-    expect(h.ledger.some((e) => e.key === "vibe-older-images" && (e as any).surface === "screen")).toBe(true);
+    // Within Vibe's 8-image request window every replayed image is sent, so
+    // no image-replacement notice is shown.
+    expect(h.ledger.some((e) => e.key === "vibe-older-images")).toBe(false);
     expect(h.notified.some((m) => m.includes("replayed prior turns"))).toBe(true);
-    expect(h.notified.some((m) => m.includes("replaces older images"))).toBe(true);
+    expect(h.notified.some((m) => m.includes("8 most recent images"))).toBe(false);
     expect(h.notified.filter((m) => m.includes("harness capability guidance"))).toHaveLength(0);
     const prompts = readFakeLog(fake.log).filter((e) => e.dir === "prompt");
     expect(prompts.length).toBeGreaterThan(0);
@@ -1703,7 +1736,7 @@ describe("Pass 8B new disclosures", () => {
     const second: any = await runTurn(MODEL, { ...base, messages: [{ role: "user", content: five, timestamp: Date.now() }, first, { role: "user", content: four, timestamp: Date.now() }] }, { sessionId, notify: h.notify, recordDisclosure: h.recordDisclosure });
     expect(second.stopReason).toBe("stop");
     expect(h.ledger.some((e) => e.key === "vibe-older-images" && (e as any).surface === "screen")).toBe(true);
-    expect(h.notified.some((m) => m.includes("replaces older images"))).toBe(true);
+    expect(h.notified.some((m) => m.includes("8 most recent images"))).toBe(true);
   }, 30_000);
   it("emits vibe-prompt-block-separation for an interleaved image/text prompt", async () => {
     writeHostLogin();
@@ -2067,7 +2100,7 @@ describe("warm older-images vs 8-image attachment limit", () => {
     const second: any = await runTurn(MODEL, { ...base, messages: [{ role: "user", content: five, timestamp: Date.now() }, first, { role: "user", content: four, timestamp: Date.now() }] }, { sessionId, notify: h.notify, recordDisclosure: h.recordDisclosure });
     expect(second.stopReason).toBe("stop");
     expect(h.ledger.some((e) => e.key === "vibe-older-images" && (e as any).surface === "screen")).toBe(true);
-    expect(h.notified.some((m) => m.includes("replaces older images"))).toBe(true);
+    expect(h.notified.some((m) => m.includes("8 most recent images"))).toBe(true);
     const prompts = readFakeLog(fake.log).filter((e: any) => e.dir === "prompt");
     expect(prompts).toHaveLength(2);
     const secondImages = (prompts[1].blocks as any[]).filter((b: any) => b.type === "image");

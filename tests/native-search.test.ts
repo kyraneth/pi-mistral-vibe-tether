@@ -1298,6 +1298,25 @@ describe("watchNativeSearch", () => {
 /* End-to-end: default off                                             */
 /* ------------------------------------------------------------------ */
 
+describe("end-to-end staged compaction threshold", () => {
+  it("stages the model spec's threshold in the config the live vibe-acp starts with", async () => {
+    delete process.env[NATIVE_ENV];
+    writeHostLogin();
+    installFakeAcp("threshold");
+    const h = harness();
+    const sessionId = "ns-e2e-threshold";
+    const msg: any = await runTurn(
+      MODEL,
+      { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] },
+      { sessionId, ...h.opts },
+    );
+    expect(msg.stopReason).toBe("stop");
+    expect(sessionConfigText(sessionId)).toContain(
+      `[[models]]\nalias = "${LARGE_SPEC.id}"\nauto_compact_threshold = ${LARGE_SPEC.vibeAutoCompactThreshold}\n`,
+    );
+  }, 30_000);
+});
+
 describe("end-to-end native search default off", () => {
   it.each([undefined, "0", "true"])(
     "denies web tools and keeps connectors disabled when flag is %s",

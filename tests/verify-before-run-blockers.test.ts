@@ -78,7 +78,7 @@ const MODEL: any = {
   input: ["text", "image"],
   cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   reasoning: true,
-  contextWindow: 384000,
+  contextWindow: 1_008_576,
   maxTokens: 262144,
   thinkingLevelMap: {
     off: "off",
@@ -130,7 +130,7 @@ function piModelFor(id: string): Record<string, unknown> {
     reasoning: levels.length > 0,
     thinkingLevelMap: map,
     input: ["text", "image"],
-    contextWindow: 384000,
+    contextWindow: 1_008_576,
     maxTokens: 262144,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
   };

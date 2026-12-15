@@ -168,12 +168,12 @@ export function toolResultSpillDisclosure(
   };
 }
 
-export function autoCompactionDisclosure(): Disclosure {
+export function autoCompactionDisclosure(threshold?: number): Disclosure {
   return {
     key: "vibe-auto-compaction",
     surface: "screen",
-    message:
-      "Mistral Vibe ran automatic compaction on its session context (which may middle-cut recent text or replace older images); Pi kept the full transcript and will reimport it on the next turn.",
+    detail: { threshold: threshold ?? null },
+    message: `Mistral Vibe started its own automatic compaction (its size estimate passed the compaction threshold of ${threshold ?? "unknown"} tokens); the tether stopped the turn so the model would not answer from Vibe's summary. Pi kept the full transcript and can compact its own history and retry.`,
   };
 }
 
@@ -224,7 +224,7 @@ export function olderImagesDisclosure(): Disclosure {
     key: "vibe-older-images",
     surface: "screen",
     message:
-      "Mistral Vibe replaces older images in multi-turn context with text placeholders; Pi kept the original attachments.",
+      "Mistral Vibe sends only the 8 most recent images in each request (Vibe 3.1.5 mistralai_vibe_local_harness adapters/mistral.py _keep_recent_images) and replaces each older one with the text \"[Image removed: only the 8 most recent images are sent]\"; Pi kept the original attachments.",
   };
 }
 

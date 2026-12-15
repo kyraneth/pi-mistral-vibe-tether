@@ -147,6 +147,8 @@ export interface OpenInput {
   tools: readonly ToolDefinition[];
   handoffSocket: string;
   modelId: string;
+  /** Vibe auto-compaction threshold staged for `modelId` (see `stageSessionVibeHome`). */
+  autoCompactThreshold?: number;
   effort?: string;
   signal?: AbortSignal;
   nativeSearch?: boolean;
@@ -365,6 +367,7 @@ export class CliProcess {
         systemPrompt: input.systemPrompt,
         hasTools: input.tools.length > 0,
         activeModel: input.modelId,
+        autoCompactThreshold: input.autoCompactThreshold,
         vibeHome,
         toolNames: input.tools.map((t) => t.name),
         nativeSearch: input.nativeSearch,
@@ -766,7 +769,9 @@ export class CliProcess {
   }
 
   decidePermission(params: any): { outcome: "allowed" | "denied" } {
-    if (this.retired) return { outcome: "denied" };
+    // Once Vibe started its own compaction the turn is being stopped: nothing
+    // more runs on it, including server-side native search.
+    if (this.retired || this.compactionTainted) return { outcome: "denied" };
     const toolCall = params?.toolCall ?? {};
     const callId: string | undefined =
       typeof toolCall.toolCallId === "string"

@@ -1,10 +1,11 @@
 /**
  * The model catalog Pi registers for the Vibe provider.
  *
- * Pi owns compaction, so the registered window stays a fixed 16,000 tokens
- * ahead of the server's own auto-compaction threshold. The server threshold
- * itself follows the product bounds: an explicit catalog threshold when
- * offered, otherwise a derived default clamped into the product range.
+ * Pi owns compaction. Each session stages the model's Vibe auto-compaction
+ * threshold at the highest value Vibe accepts for the model's window, and the
+ * registered window stays a fixed 16,000 tokens below it, so Pi compacts
+ * first and the served window is not hidden behind the catalog's default
+ * threshold (for example 400,000 on a 1,048,576-token model).
  * Effort levels are exactly what the server offers for the model; an
  * unsupported request is a refusal, never a silent clamp.
  */
@@ -119,27 +120,21 @@ export function parseCliRequestedThinking(argv: readonly string[]): string | und
   return requested ?? fromModel;
 }
 
-function clamp(value: number, minimum: number, maximum: number): number {
-  return Math.min(Math.max(value, minimum), maximum);
-}
-
 /**
- * The server's effective auto-compaction threshold for one raw window.
+ * The highest auto-compaction threshold Vibe accepts for one raw window, which
+ * the tether stages for every session (Pi owns compaction).
  *
- * Bounds follow the product rule: `minimum = max(min(50k, floor(window/2)), 10k)`,
- * `maximum = window - min(24k, ceil(window/4))`. A positive integer explicit
- * threshold is used after clamping into that range; otherwise the derived
- * default `clamp(min(256k, window - 60k), minimum, maximum)` applies.
+ * Mirrors Vibe's `threshold_bounds` (mistralai_vibe_local_harness
+ * completion_profile/bounds.py, Vibe 3.1.5):
+ * `minimum = max(min(50k, floor(window/2)), 10k)`,
+ * `maximum = window - min(24k, ceil(window/4))`. Vibe caps a higher staged
+ * value to `maximum` itself, so a drift here shows up as Vibe compacting
+ * first (with the on-screen auto-compaction notice), not as a refused model.
  */
-export function computeVibeCompactionThreshold(rawContextWindow: number, explicitThreshold?: number | null): number {
+export function vibeMaximumCompactionThreshold(rawContextWindow: number): number {
   const minimum = Math.max(Math.min(50_000, Math.floor(rawContextWindow / 2)), 10_000);
   const headroom = Math.min(24_000, Math.ceil(rawContextWindow / 4));
-  const maximum = rawContextWindow - headroom;
-  if (typeof explicitThreshold === "number" && Number.isInteger(explicitThreshold) && explicitThreshold > 0) {
-    return clamp(explicitThreshold, minimum, maximum);
-  }
-  const derived = Math.min(256_000, rawContextWindow - 60_000);
-  return clamp(derived, minimum, maximum);
+  return Math.max(minimum, rawContextWindow - headroom);
 }
 
 /** Pi's registered window: the server threshold less the Pi-ahead headroom. */
@@ -211,13 +206,12 @@ function specFromRaw(
   id: string,
   name: string,
   rawContextWindow: number,
-  explicitThreshold: number | null | undefined,
   maxTokens: number,
   supportsImages: boolean,
   effortLevels: readonly VibeEffort[],
   effortLevelsKnown: boolean = true,
 ): VibeModelSpec {
-  const vibeAutoCompactThreshold = computeVibeCompactionThreshold(rawContextWindow, explicitThreshold);
+  const vibeAutoCompactThreshold = vibeMaximumCompactionThreshold(rawContextWindow);
   return {
     id,
     name,
@@ -280,14 +274,13 @@ export function modelsFromAppServerConfig(config: unknown): { models: VibeModelS
     seen.add(id);
     const name = nonEmptyString(raw.displayName) ?? nonEmptyString(raw.display_name) ?? id;
     const rawContextWindow = positiveInt(raw.maxContextLength ?? raw.max_context_length) ?? 262_144;
-    const explicitThreshold = positiveInt(raw.autoCompactThreshold ?? raw.auto_compact_threshold) ?? null;
     const maxTokens = Math.min(262_144, rawContextWindow);
     const supportsImages = raw.supportsImages === true || raw.supports_images === true;
     const rawLevels = raw.thinkingLevels ?? raw.thinking_levels;
     const effortLevelsKnown = Array.isArray(rawLevels);
     const effortLevels = effortLevelsKnown ? normalizeEffortLevels(rawLevels) : [];
     const source = typeof raw.source === "string" ? raw.source : undefined;
-    const spec = specFromRaw(id, name, rawContextWindow, explicitThreshold, maxTokens, supportsImages, effortLevels, effortLevelsKnown);
+    const spec = specFromRaw(id, name, rawContextWindow, maxTokens, supportsImages, effortLevels, effortLevelsKnown);
     filtered.push({ spec, source });
   }
   const complete = filtered.length > 0 && filtered.some((e) => e.source === "catalog" || e.source === "admin");
@@ -395,7 +388,7 @@ export function modelsFromConfigOptions(configOptions: unknown, knownSpecs?: rea
           effortLevelsKnown,
         };
       }
-      return specFromRaw(model.id, model.name ?? model.id, 262_144, null, 262_144, false, thinkingLevels, effortLevelsKnown);
+      return specFromRaw(model.id, model.name ?? model.id, 262_144, 262_144, false, thinkingLevels, effortLevelsKnown);
     }
     const known = knownById.get(model.id);
     if (known) {
@@ -405,7 +398,7 @@ export function modelsFromConfigOptions(configOptions: unknown, knownSpecs?: rea
         name: model.name ?? known.name,
       };
     }
-    return specFromRaw(model.id, model.name ?? model.id, 262_144, null, 262_144, false, [], false);
+    return specFromRaw(model.id, model.name ?? model.id, 262_144, 262_144, false, [], false);
   });
 }
 

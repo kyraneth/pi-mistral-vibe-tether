@@ -264,8 +264,8 @@ describe("modelsFromAppServerConfig", () => {
       id: DEEPSEEK_ID,
       name: "DeepSeek V4.1 Flash",
       rawContextWindow: 1_048_576,
-      vibeAutoCompactThreshold: 400_000,
-      contextWindow: 384_000,
+      vibeAutoCompactThreshold: 1_024_576,
+      contextWindow: 1_008_576,
       supportsImages: true,
       effortLevels: ["off", "low", "high", "max"],
     });
@@ -274,8 +274,8 @@ describe("modelsFromAppServerConfig", () => {
       id: LARGE_ID,
       name: "Mistral Large 4.0",
       rawContextWindow: 1_048_576,
-      vibeAutoCompactThreshold: 400_000,
-      contextWindow: 384_000,
+      vibeAutoCompactThreshold: 1_024_576,
+      contextWindow: 1_008_576,
       supportsImages: false,
       effortLevels: ["low", "medium", "high"],
     });

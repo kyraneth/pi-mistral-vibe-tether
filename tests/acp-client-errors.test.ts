@@ -15,6 +15,7 @@ import {
   INVALID_IMAGE_ATTACHMENT,
   IMAGES_NOT_SUPPORTED,
   INTERNAL_ERROR,
+  VibeCompactionStoppedError,
   VibeProcessExitError,
   classifyVibeError,
   formatVibeError,
@@ -520,6 +521,18 @@ describe("classifyVibeError", () => {
     const classified = classifyVibeError(new Error("prompt is too long"));
     expect(classified.retryable).toBe(false);
   });
+
+  it.each([undefined, 400_000, 402_000, 429_000, 1_024_576])(
+    "classifies the tether's compaction stop as a non-retryable overflow Pi recovers from (threshold %s)",
+    (threshold) => {
+      const error = new VibeCompactionStoppedError(threshold);
+      expect(classifyVibeError(error)).toMatchObject({ kind: "context_overflow", retryable: false });
+      const formatted = formatVibeError(error);
+      expect(formatted).toBe(error.message);
+      expect(formatted).not.toMatch(/allowance|rate limit|context_length_exceeded/i);
+      expect(isContextOverflow({ stopReason: "error", errorMessage: formatted } as any)).toBe(true);
+    },
+  );
 
   it("classifies compaction, auth, image and refusal by code", () => {
     expect(classifyVibeError(rpcError(COMPACTION_FAILED, "compaction failed")).kind).toBe("compaction_failed");

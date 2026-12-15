@@ -21,6 +21,12 @@ export interface StageSessionVibeHomeInput {
   systemPrompt: string;
   hasTools: boolean;
   activeModel?: string;
+  /**
+   * Vibe auto-compaction threshold staged for `activeModel` (the highest value
+   * Vibe accepts for its window), so Pi, sized 16,000 tokens below it,
+   * compacts first. Omitted when the model's window is unknown.
+   */
+  autoCompactThreshold?: number;
   vibeHome?: string;
   toolNames?: readonly string[];
   nativeSearch?: boolean;
@@ -50,6 +56,7 @@ function agentToml(hasTools: boolean, nativeSearch?: boolean): string {
 function configToml(input: {
   hasTools: boolean;
   activeModel?: string;
+  autoCompactThreshold?: number;
   nativeSearch?: boolean;
 }): string {
   const nativeSearch = input.nativeSearch === true;
@@ -80,6 +87,16 @@ function configToml(input: {
     "",
     "[session_logging]",
     "generate_titles = false",
+    // A sparse per-model patch: Vibe deep-merges it by alias over the catalog
+    // entry, keeping the catalog's window and other fields.
+    ...(input.activeModel && input.autoCompactThreshold !== undefined
+      ? [
+          "",
+          "[[models]]",
+          `alias = ${JSON.stringify(input.activeModel)}`,
+          `auto_compact_threshold = ${Math.trunc(input.autoCompactThreshold)}`,
+        ]
+      : []),
     ...(nativeSearch
       ? [
           "",
@@ -134,6 +151,7 @@ export async function stageSessionVibeHome(
     configToml({
       hasTools: input.hasTools,
       activeModel: input.activeModel,
+      autoCompactThreshold: input.autoCompactThreshold,
       nativeSearch: input.nativeSearch,
     }),
     { mode: 0o600 },

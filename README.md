@@ -79,6 +79,8 @@ Vibe supplies the model list, image support and thinking levels. You may still s
 
 For the same account and server, background updates keep known models and thinking levels. Run `/vibe-status refresh` to accept a smaller list.
 
+Each session raises Vibe's own compaction threshold to the highest value Vibe allows for the model, and Pi's context window sits 16,000 tokens below it. Pi compacts first, while using nearly the whole window: 1,008,576 tokens on a 1,048,576-token model, rather than the 384,000 that Vibe's default threshold of 400,000 would leave.
+
 ## Usage and limits
 
 **Use `/vibe-status` to check your allowance.** It shows the percentage used and reset time when Vibe reports them. The client version appears only if `/vibe-login` or a live turn has reported it since Pi started.
@@ -86,6 +88,8 @@ For the same account and server, background updates keep known models and thinki
 Pi’s journal separates tokens spent from context size. Pi understands the running totals from Vibe 3.1.5 and per-prompt counts from 3.2.0. For other or unreadable versions, it assumes per-prompt counts and flags them as unverified. Missing counts or prices can leave totals unknown. Dollar amounts are API list-price estimates, not subscription charges.
 
 Vibe uses its own defaults for `temperature` and `maxTokens`. It may shorten tool results over 16,000 characters before the model sees them. Ask for smaller excerpts when details matter. Pi keeps the full result.
+
+Vibe decides when to compact from its own size estimate, which can run above the real token count on dense input. If Vibe starts compacting anyway, the tether stops the turn before Vibe writes or answers from its summary and returns a context-overflow error with the usage Vibe reported. Pi then compacts its own history and retries. A single message too large to compact fails with that error instead of being answered from a summary.
 
 ## Privacy and terms
 
@@ -100,11 +104,11 @@ This independent extension isn’t a Mistral product. Check the terms and allowa
 ## Troubleshooting
 
 - **No models or no budget:** Check `/vibe-status`. Use `/vibe-login` to select the right workspace, then refresh the list if needed.
-- **Image refused:** Choose a vision model and send at most eight images per prompt. Resize large images if Vibe rejects them.
+- **Image refused:** Choose a vision model and send at most eight images per prompt. Resize large images if Vibe rejects them. In a long session Vibe sends only the eight most recent images with each request and replaces older ones with a short note; Pi keeps the originals.
 
 ## Versions
 
-**0.1.4** updates the description to match how the connector handles Pi’s prompt, tools and history. [Changelog](https://github.com/kyraneth/pi-mistral-vibe-tether/blob/main/CHANGELOG.md) · [Releases](https://github.com/kyraneth/pi-mistral-vibe-tether/releases)
+**0.1.5** lets Pi use nearly the whole context window Vibe serves and stops a turn instead of answering from Vibe’s own summary. [Changelog](https://github.com/kyraneth/pi-mistral-vibe-tether/blob/main/CHANGELOG.md) · [Releases](https://github.com/kyraneth/pi-mistral-vibe-tether/releases)
 
 Part of the Pi tether family:
 

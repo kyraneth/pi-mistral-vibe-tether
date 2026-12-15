@@ -7,7 +7,7 @@ import {
   PI_COMPACTION_HEADROOM_TOKENS,
   VIBE_EFFORTS,
   assertImageSupport,
-  computeVibeCompactionThreshold,
+  vibeMaximumCompactionThreshold,
   effortFor,
   isModelCostKnown,
   modelCostStatus,
@@ -59,24 +59,24 @@ afterEach(() => {
 });
 
 describe("compaction windowing", () => {
-  it("computes the Pi-ahead window for a 1M model with an explicit 400k threshold", () => {
-    expect(computeVibeCompactionThreshold(1_048_576, 400_000)).toBe(400_000);
-    expect(piAheadContextWindow(1_048_576, 400_000)).toBe(384_000);
+  it("stages Vibe's maximum threshold for a 1M window, so Pi sees the served window less headroom", () => {
+    // Vibe 3.1.5 threshold_bounds(1_048_576).maximum = 1_048_576 - 24_000.
+    expect(vibeMaximumCompactionThreshold(1_048_576)).toBe(1_024_576);
+    expect(piAheadContextWindow(1_048_576, 1_024_576)).toBe(1_008_576);
   });
 
-  it("derives the threshold for a 262144 model with no explicit value", () => {
-    expect(computeVibeCompactionThreshold(262_144)).toBe(202_144);
-    expect(computeVibeCompactionThreshold(262_144, null)).toBe(202_144);
-    expect(piAheadContextWindow(262_144, 202_144)).toBe(186_144);
+  it("uses the quarter-window headroom on small windows, as Vibe does", () => {
+    expect(vibeMaximumCompactionThreshold(262_144)).toBe(238_144);
+    expect(piAheadContextWindow(262_144, 238_144)).toBe(222_144);
+    // ceil(64_000 / 4) = 16_000 < 24_000.
+    expect(vibeMaximumCompactionThreshold(64_000)).toBe(48_000);
   });
 
-  it("clamps an out-of-bounds explicit threshold into the product range", () => {
-    const clampedLow = computeVibeCompactionThreshold(1_048_576, 10);
-    expect(clampedLow).toBeGreaterThanOrEqual(10_000);
-    expect(clampedLow).toBeLessThan(400_000);
-    const clampedHigh = computeVibeCompactionThreshold(262_144, 10_000_000);
-    expect(clampedHigh).toBeLessThan(262_144);
-    expect(clampedHigh).toBeGreaterThan(200_000);
+  it("ignores the catalog's default threshold when deriving the window", () => {
+    const { models } = modelsFromAppServerConfig({
+      models: [{ alias: "m", maxContextLength: 1_048_576, autoCompactThreshold: 400_000, source: "catalog" }],
+    });
+    expect(models[0]).toMatchObject({ vibeAutoCompactThreshold: 1_024_576, contextWindow: 1_008_576 });
   });
 
   it("keeps the headroom constant honest", () => {
@@ -271,8 +271,8 @@ describe("modelsFromConfigOptions", () => {
     expect(specs[0]).toMatchObject({
       id: "brand-new-model",
       rawContextWindow: 262_144,
-      vibeAutoCompactThreshold: 202_144,
-      contextWindow: 186_144,
+      vibeAutoCompactThreshold: 238_144,
+      contextWindow: 222_144,
       maxTokens: 262_144,
       effortLevels: ["low", "high"],
     });
