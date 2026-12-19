@@ -26,6 +26,8 @@ flowchart LR
 
 Follow-ups can reuse the same Vibe session. After a restart or when Pi summarizes a long conversation, the tether sends Pi’s history to Vibe without earlier thinking blocks.
 
+Vibe treats a leading `/command` or `/loop`, and a mention of one of its skills such as `/vibe:worktree`, as an instruction to itself. The tether wraps those words in backticks so your text reaches the model as written, and refuses to send a prompt if any remain.
+
 ## Requirements
 
 - **Node.js:** 22.12 or later in the 22.x series, or 24+
@@ -85,7 +87,7 @@ Each session raises Vibe's own compaction threshold to the highest value Vibe al
 
 **Use `/vibe-status` to check your allowance.** It shows the percentage used and reset time when Vibe reports them. The client version appears only if `/vibe-login` or a live turn has reported it since Pi started.
 
-Pi’s journal separates tokens spent from context size. Pi understands the running totals from Vibe 3.1.5 and per-prompt counts from 3.2.0. For other or unreadable versions, it assumes per-prompt counts and flags them as unverified. Missing counts or prices can leave totals unknown. Dollar amounts are API list-price estimates, not subscription charges.
+Pi’s journal separates tokens spent from context size. Pi understands the running totals from Vibe 3.1.5 and per-prompt counts from 3.2.0 and 3.2.4. For other or unreadable versions, it assumes per-prompt counts and flags them as unverified. Missing counts or prices can leave totals unknown. Dollar amounts are API list-price estimates, not subscription charges.
 
 Vibe uses its own defaults for `temperature` and `maxTokens`. It may shorten tool results over 16,000 characters before the model sees them. Ask for smaller excerpts when details matter. Pi keeps the full result.
 
@@ -108,7 +110,7 @@ This independent extension isn’t a Mistral product. Check the terms and allowa
 
 ## Versions
 
-**0.1.5** lets Pi use nearly the whole context window Vibe serves and stops a turn instead of answering from Vibe’s own summary. [Changelog](https://github.com/kyraneth/pi-mistral-vibe-tether/blob/main/CHANGELOG.md) · [Releases](https://github.com/kyraneth/pi-mistral-vibe-tether/releases)
+**0.1.6** sends Pi’s text to the model literally instead of letting Vibe act on slash words in it, and recognizes Vibe 3.2.4’s usage reports. [Changelog](https://github.com/kyraneth/pi-mistral-vibe-tether/blob/main/CHANGELOG.md) · [Releases](https://github.com/kyraneth/pi-mistral-vibe-tether/releases)
 
 Part of the Pi tether family:
 

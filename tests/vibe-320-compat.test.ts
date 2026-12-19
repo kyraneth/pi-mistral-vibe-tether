@@ -8,6 +8,7 @@
  * 4. configOptions thinking category changed from "thinking" to "thought_level"
  *    and model options include _meta.thinking_levels.
  */
+import { quoteVibeInvocations } from "../src/vibe-invocations.js";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   chmodSync,
@@ -25,8 +26,6 @@ import {
   formatVibeError,
 } from "../src/errors.js";
 import {
-  VIBE_SLASH_COMMANDS,
-  guardLeadingSlashCommand,
 } from "../src/pi-context.js";
 import {
   modelsFromConfigOptions,
@@ -336,18 +335,12 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
     expect(rateClassified.retryable).toBe(true);
   });
 
-  it("wraps leading /usage slash commands added in Vibe 3.2.0", () => {
-    expect(VIBE_SLASH_COMMANDS).toContain("/usage");
-    const bare = guardLeadingSlashCommand("/usage");
-    expect(bare.matchedCommand).toBe("/usage");
-    expect(bare.text).toContain("literal text");
-    expect(bare.text).toContain("/usage");
-
-    const withArgs = guardLeadingSlashCommand("  /USAGE of this function");
-    expect(withArgs.matchedCommand).toBe("/usage");
-
-    // Positive control: prefix collision stays unwrapped.
-    expect(guardLeadingSlashCommand("/usages").matchedCommand).toBeUndefined();
+  it("quotes a leading /usage once Vibe 3.2.0 advertises it", () => {
+    const names = new Set(["usage", "compact"]);
+    expect(quoteVibeInvocations(["/usage"], names).texts).toEqual(["`/usage`"]);
+    expect(quoteVibeInvocations(["  /USAGE of this function"], names).texts).toEqual(["  `/USAGE` of this function"]);
+    // Positive control: a longer word is not the command.
+    expect(quoteVibeInvocations(["/usages"], names).quoted.total).toBe(0);
   });
 
   it("parses 3.2.0 configOptions with category thought_level and model _meta.thinking_levels", () => {
@@ -382,14 +375,14 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
     expect(specs[0]!.effortLevelsKnown).toBe(true);
   });
 
-  it("reports exact per-turn usage on parked sessions when Vibe 3.2.0 returns per-turn delta PromptResponse.usage", async () => {
+  it.each(["3.2.0", "3.2.4"])("reports exact per-turn usage on parked sessions when Vibe %s returns per-turn delta PromptResponse.usage", async (agentVersion) => {
     const dir = makeTempDir("vibe-320-usage-");
     const sourceHome = join(dir, "source-vibe");
     mkdirSync(sourceHome, { recursive: true });
     writeFileSync(join(sourceHome, ".env"), "MISTRAL_API_KEY=placeholder\n", "utf8");
 
     const binDir = writeFakeAcp(dir, {
-      agentVersion: "3.2.0",
+      agentVersion,
       usageMode: "delta",
       turns: [
         {
@@ -448,16 +441,18 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
     expect(m2.usage.input).toBe(200);
     expect(m2.usage.cacheRead).toBe(600);
     expect(m2.usage.output).toBe(150);
+    expect((m2.usage as any).transport.versionVerified).toBe(true);
+    expect((m1.usage as any).transport.versionVerified).toBe(true);
   });
 
-  it("reports exact episode usage across a tool handoff on a parked 3.2.0 session", async () => {
+  it.each(["3.2.0", "3.2.4"])("reports exact episode usage across a tool handoff on a parked %s session", async (agentVersion) => {
     const dir = makeTempDir("vibe-320-handoff-");
     const sourceHome = join(dir, "source-vibe");
     mkdirSync(sourceHome, { recursive: true });
     writeFileSync(join(sourceHome, ".env"), "MISTRAL_API_KEY=placeholder\n", "utf8");
 
     const binDir = writeFakeAcp(dir, {
-      agentVersion: "3.2.0",
+      agentVersion,
       usageMode: "delta",
       turns: [
         {
@@ -553,14 +548,14 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
     expect(m2b.usage.output).toBe(70);
   });
 
-  it("charges only the second episode when Vibe compaction stops a 3.2.0 turn after a tool handoff", async () => {
+  it.each(["3.2.0", "3.2.4"])("charges only the second episode when Vibe compaction stops a %s turn after a tool handoff", async (agentVersion) => {
     const dir = makeTempDir("vibe-320-handoff-compact-");
     const sourceHome = join(dir, "source-vibe");
     mkdirSync(sourceHome, { recursive: true });
     writeFileSync(join(sourceHome, ".env"), "MISTRAL_API_KEY=placeholder\n", "utf8");
 
     const binDir = writeFakeAcp(dir, {
-      agentVersion: "3.2.0",
+      agentVersion,
       usageMode: "delta",
       turns: [
         {
@@ -727,8 +722,11 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
     expect(cliStatusLine()).not.toContain("usage notice:");
   });
 
-  it("gates per-turn usage strictly to verified exact set {3.2.0}, keeps 3.1.5 cumulative, and treats unqualified/malformed versions as unknown", () => {
-    expect([...PER_TURN_USAGE_VERSIONS]).toEqual(["3.2.0"]);
+  it("gates per-turn usage strictly to verified exact set {3.2.0, 3.2.4}, keeps 3.1.5 cumulative, and treats unqualified/malformed versions as unknown", () => {
+    expect([...PER_TURN_USAGE_VERSIONS]).toEqual(["3.2.0", "3.2.4"]);
+
+    expect(classifyPromptUsageFormat("3.2.4")).toBe("per_turn_delta");
+    expect(promptUsageIsPerTurnDelta("3.2.4")).toBe(true);
     expect(CUMULATIVE_USAGE_VERSIONS.has("3.1.5")).toBe(true);
 
     expect(classifyPromptUsageFormat("3.1.5")).toBe("cumulative");
@@ -740,6 +738,8 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
     for (const unqualified of [
       "3.2",
       "3.2.1",
+      "3.2.3",
+      "3.2.40",
       "3.20.0",
       "4.0.0",
       "3.2-not-a-release",

@@ -166,17 +166,24 @@ const ZERO_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
 /**
  * Notional list rates per 1M tokens, matching the published API catalog.
  * These are API-equivalent figures for budgeting, not subscription charges.
- * Published rates list input, output and cache read; cache write is charged
- * at the cache-read rate. Unlisted models bill at zero here.
+ * Unlisted models bill at zero here.
+ *
+ * Cache write is 0 because Mistral, which bills every model listed here
+ * (including the hosted DeepSeek and GLM models), has no cache-write charge:
+ * its price table lists only Input, Cached input and Output
+ * (https://docs.mistral.ai/inference/pricing), and its prompt-caching guide
+ * bills a request as uncached input + cached input + output
+ * (https://docs.mistral.ai/inference/conversations/advanced/prompt-caching),
+ * both read 2026-12-15. Tokens that populate the cache are ordinary input.
  */
 export const MISTRAL_LIST_COSTS: Readonly<Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }>> = {
-  "deepseek-v4-1-flash-1017": { input: 0.3, output: 1.2, cacheRead: 0.007, cacheWrite: 0.007 },
-  "mistral-large-4-0": { input: 0.7, output: 2.1, cacheRead: 0.07, cacheWrite: 0.07 },
-  "mistral-medium-latest": { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0.15 },
-  "mistral-medium-3.5": { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0.15 },
-  "zai-glm-5-3": { input: 1.4, output: 4.4, cacheRead: 0.14, cacheWrite: 0.14 },
-  "zai-glm-5-3-flash": { input: 0.15, output: 0.5, cacheRead: 0.03, cacheWrite: 0.03 },
-  "zai-glm-5-3-flash-vibe-free": { input: 0.15, output: 0.5, cacheRead: 0.03, cacheWrite: 0.03 },
+  "deepseek-v4-1-flash-1017": { input: 0.3, output: 1.2, cacheRead: 0.007, cacheWrite: 0 },
+  "mistral-large-4-0": { input: 0.7, output: 2.1, cacheRead: 0.07, cacheWrite: 0 },
+  "mistral-medium-latest": { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0 },
+  "mistral-medium-3.5": { input: 1.5, output: 7.5, cacheRead: 0.15, cacheWrite: 0 },
+  "zai-glm-5-3": { input: 1.4, output: 4.4, cacheRead: 0.14, cacheWrite: 0 },
+  "zai-glm-5-3-flash": { input: 0.15, output: 0.5, cacheRead: 0.03, cacheWrite: 0 },
+  "zai-glm-5-3-flash-vibe-free": { input: 0.15, output: 0.5, cacheRead: 0.03, cacheWrite: 0 },
 };
 
 /** Whether a published API-equivalent list rate is known for this model id. */

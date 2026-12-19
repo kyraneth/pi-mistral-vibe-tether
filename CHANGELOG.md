@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6
+
+- Send prompt text to the model literally. Vibe treats a leading `/command`, a leading `/loop`, a leading `/skill` (including a lone `/` before the name) and every `/skill` mention outside code as instructions: it runs the command, appends hidden loop-scheduling text, or appends the skill's full body. The tether now wraps each such word in backticks, which Vibe leaves alone, across every text block it sends, replayed history included. It reads the live names from each `available_commands_update` (before any list arrives, every slash word counts), re-runs Vibe 3.1.5's exact rules over the final text and refuses the turn rather than send anything Vibe would still act on. Each quoted request records one log entry with counts only, never the text. Replaces the static slash-command table and the English "literal text" prefix, which did not stop mentions.
+- Recognize Vibe 3.2.4's prompt usage as per-turn deltas, like 3.2.0, so it is recorded as verified instead of flagged. The qualified version sets now live in one module read by both the classifier and the unqualified-version notice.
+- Declare a cache-write rate of zero for every listed model, citing Mistral's published pricing (Input, Cached input and Output only) and its prompt-caching guide, instead of reusing the cache-read rate. Today's estimates do not change, because Vibe reports no cache-write count; with a shared core that marks a total partial when a priced counter is missing, cache writes will not make every total partial.
+
 ## 0.1.5
 
 - Register each model's served context window less Pi's compaction headroom instead of the catalog's default compaction point. Each session now stages the model's Vibe `auto_compact_threshold` at the highest value Vibe accepts for its window (window minus `min(24,000, window/4)`), and Pi's window stays 16,000 tokens below it, so Pi still compacts first. DeepSeek V4.1 Flash and other 1,048,576-token models move from 384,000 to 1,008,576 tokens; 262,144-token models from 186,144 to 222,144. A parked `vibe-acp` process is replaced when its staged threshold no longer matches the catalog.

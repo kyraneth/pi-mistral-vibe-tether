@@ -3,7 +3,7 @@
  *
  * Every disclosure records a session ledger entry on every occurrence.
  * Log-only standing route facts (`surface: "log"` for systemOverhead,
- * builtinSchemas, slashCommandCollision) stay in the ledger, `/vibe-status`,
+ * builtinSchemas, vibeInvocationQuoted) stay in the ledger, `/vibe-status`,
  * and README without on-screen notices; per-event notices (`surface: "screen"`)
  * also notify the user deduplicated once per session and cause (except
  * parked-process exits, which set `dedupe: false` to notify every time).
@@ -15,6 +15,7 @@
  */
 
 import { sanitizeUntrustedDiagnostic } from "./errors.js";
+import { CUMULATIVE_USAGE_VERSIONS, PER_TURN_USAGE_VERSIONS } from "./vibe-usage-versions.js";
 
 export const DISCLOSURE_ENTRY_TYPE = "pi-mistral-vibe-tether:disclosure";
 
@@ -44,7 +45,7 @@ export interface Disclosure {
 /**
  * Standing route facts: recorded in the session ledger and shown in
  * `/vibe-status`, documented in README. Only systemOverhead, builtinSchemas
- * and slashCommandCollision are log-only disclosures; the other two facts
+ * and vibeInvocationQuoted are log-only disclosures; the other two facts
  * (unsupported controls, prompt-block separation) fire as screen notices on
  * actual occurrences. Strict mode still refuses every one of them; see
  * `emitDisclosure`.
@@ -54,7 +55,7 @@ export const PERMANENT_ROUTE_FACTS: readonly string[] = [
   "Mistral Vibe exposes its local built-in programmatic tool wrappers and residual tool declarations alongside authorized Pi tools on mcp_pi; the tether appends a programmatic MCP routing note after Pi's verbatim system prompt base in prompts/pi.md, and only Pi-declared tools are authorized to run.",
   "Mistral Vibe ACP separates images from text blocks and joins text with blank lines; interleaved block order is not preserved verbatim.",
   "Mistral Vibe ACP does not honor Pi's explicit temperature/maxTokens overrides; proceeding with Vibe's default.",
-  "Mistral Vibe ACP intercepts leading slash commands; the tether wraps prompt text so it reaches the model.",
+  "Mistral Vibe acts on a leading /command or /loop and on /skill mentions in prompt text; the tether wraps those tokens in backticks so the text reaches the model literally, and refuses to send if any remain.",
 ];
 
 // Scope one-time notices to Pi's session, not the disposable ACP connection.
@@ -228,11 +229,16 @@ export function olderImagesDisclosure(): Disclosure {
   };
 }
 
-export function slashCommandCollisionDisclosure(command: string): Disclosure {
+/**
+ * One ledger entry per request whose text the tether quoted: the counts
+ * only, never the quoted text, so the trace shows the sent text differs.
+ */
+export function vibeInvocationQuotedDisclosure(quoted: { total: number; leading: number; mentions: number }): Disclosure {
   return {
-    key: "vibe-slash-command-collision",
+    key: "vibe-invocation-quoted",
     surface: "log",
-    message: `Mistral Vibe ACP intercepts leading slash command ${command}; wrapped prompt text so it reaches the model.`,
+    message: `Mistral Vibe treats a leading /command or /loop and /skill mentions in prompt text as instructions; the tether wrapped ${quoted.total} such token(s) in backticks so the text reaches the model literally.`,
+    detail: { ...quoted },
   };
 }
 
@@ -244,11 +250,11 @@ export function unqualifiedUsageVersionDisclosure(agentVersion: string | undefin
     dedupe: true,
     detail: {
       agentVersion: versionLabel,
-      qualifiedCumulativeVersions: ["3.1.5"],
-      qualifiedPerTurnVersions: ["3.2.0"],
+      qualifiedCumulativeVersions: [...CUMULATIVE_USAGE_VERSIONS],
+      qualifiedPerTurnVersions: [...PER_TURN_USAGE_VERSIONS],
       assumedSemantics: "per-turn-delta-as-3.2.0",
     },
-    message: `Mistral Vibe ACP reported unqualified or malformed version "${versionLabel}" (verified terminal usage formats: cumulative 3.1.5; per-turn 3.2.0); terminal counters are attributed as per-turn deltas using 3.2.0 arithmetic and flagged unverified instead of withheld, with the raw wire values preserved in usage reconciliation.`,
+    message: `Mistral Vibe ACP reported unqualified or malformed version "${versionLabel}" (verified terminal usage formats: cumulative ${[...CUMULATIVE_USAGE_VERSIONS].join(", ")}; per-turn ${[...PER_TURN_USAGE_VERSIONS].join(", ")}); terminal counters are attributed as per-turn deltas using 3.2.0 arithmetic and flagged unverified instead of withheld, with the raw wire values preserved in usage reconciliation.`,
   };
 }
 

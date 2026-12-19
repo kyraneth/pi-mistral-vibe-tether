@@ -1,9 +1,9 @@
-# pi-mistral-vibe-tether 0.1.5
+# pi-mistral-vibe-tether 0.1.6
 
-Pi can now use nearly the whole context window Vibe serves: 1,008,576 tokens instead of 384,000 on DeepSeek V4.1 Flash and the other 1,048,576-token models, and 222,144 instead of 186,144 on 262,144-token models. Each session raises Vibe's own compaction threshold to the highest value Vibe allows, and Pi still compacts first.
+Your messages now reach the model exactly as written. Vibe acts on some slash words in prompt text: a leading `/loop` used to add hidden scheduling instructions, and a mention such as `/vibe:worktree` anywhere in the text added that skill's full instructions. The tether now puts those words in code quotes, which Vibe leaves alone, and refuses to send a prompt if anything is still left for Vibe to act on.
 
-If Vibe starts compacting on its own anyway, the tether now stops the turn before the model answers from Vibe's summary. Pi receives a context-overflow error, keeps the usage Vibe reported, and compacts its own history and retries. A single message too large to compact fails with that error instead.
+Usage from Vibe 3.2.4 is now recorded as verified, the same as 3.1.5 and 3.2.0.
 
-The notice about older images now matches what Vibe does: each request carries only the eight most recent images.
+The price table now records that Mistral does not charge for cache writes. Today's cost estimates do not change.
 
 No sign-in or settings changes are needed.

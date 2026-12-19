@@ -24,10 +24,8 @@ import { once as observeFixtureExit } from "node:events";
 import {
   VIBE_MAX_PROMPT_IMAGES,
   VIBE_MAX_REQUEST_IMAGES,
-  VIBE_SLASH_COMMANDS,
   countBlockImages,
   countImages,
-  guardLeadingSlashCommand,
   hasOlderImages,
   hasPromptBlockSeparation,
   hasThinkingBlocks,
@@ -37,7 +35,8 @@ import {
   replayPiMessages,
 } from "../src/pi-context.js";
 import { AcpRpcError } from "../src/acp-client.js";
-import { formatVibeError, sanitizeUntrustedDiagnostic } from "../src/errors.js";
+import { VibeInvocationRefusedError, classifyVibeError, formatVibeError, sanitizeUntrustedDiagnostic } from "../src/errors.js";
+import { findVibeInvocations } from "../src/vibe-invocations.js";
 import {
   cliStatus,
   cliStatusLine,
@@ -50,6 +49,8 @@ import {
 } from "../src/startup-notices.js";
 import {
   activeCliProcessCount,
+  CliProcess,
+  assertNoVibeInvocations,
   getCliProcess,
   isAuthorizedPiTool,
   queryVibeAccountStatus,
@@ -147,6 +148,12 @@ function writeHostLogin(secret = "TOPSECRET-token-value-12345\n") {
 /* ------------------------------------------------------------------ */
 /* Fake vibe-acp: real ACP JSON-RPC over stdio.                        */
 /* ------------------------------------------------------------------ */
+
+// Command and skill names Vibe 3.1.5 advertises in the tether's private home.
+const VIBE_315_COMMANDS = [
+  "compact", "data-retention", "help", "leanstall", "log", "mcp", "proxy-setup", "reload", "retry", "unleanstall",
+  "vibe:create-plugin", "vibe:import", "vibe:skill-creator", "vibe:worktree",
+];
 
 const FAKE_ACP_SCRIPT = String.raw`#!/usr/bin/env node
 // Realistic fake vibe-acp for provider e2e tests.
@@ -419,6 +426,10 @@ async function handlePrompt(id, params) {
     send({ jsonrpc: "2.0", id, result: { stopReason: "end_turn", usage: usageFor() } });
     return;
   }
+  if (scenario === "commands-change") {
+    // As after /reload or a newly installed skill: Vibe advertises again.
+    sendUpdate({ sessionUpdate: "available_commands_update", availableCommands: ${JSON.stringify(VIBE_315_COMMANDS)}.concat(["late-skill"]).map((name) => ({ name, description: name })) });
+  }
   // Default chat.
   sendUpdate({ sessionUpdate: "usage_update", used: usageFor().inputTokens + usageFor().outputTokens });
   const reply = "reply to: " + JSON.stringify(promptBlocks).slice(0, 400);
@@ -458,6 +469,9 @@ rl.on("line", (line) => {
       try { fs.writeFileSync(marker, "mark\\n"); } catch {}
     }
     send({ jsonrpc: "2.0", id, result: { sessionId, configOptions, modes: { availableModes, currentModeId } } });
+    // As Vibe 3.1.5 does right after session/new (names recorded from a real
+    // private home: qual/skills/commands-probe.py).
+    sendUpdate({ sessionUpdate: "available_commands_update", availableCommands: ${JSON.stringify(VIBE_315_COMMANDS)}.map((name) => ({ name, description: name })) });
   } else if (msg.method === "session/set_config_option") {
     if (scenario === "review3-missing-final-snapshot" && params.configId === "model") {
       const lastConfirmed=configOptions.map(o=>[o.id, o.currentValue]);
@@ -638,20 +652,6 @@ describe("pi-context", () => {
       { role: "user", content: "next" },
     ];
     expect(hasOlderImages(toolImageOlder as any)).toBe(true);
-  });
-
-  it("wraps leading slash commands and returns the matched command", () => {
-    expect(VIBE_SLASH_COMMANDS).toEqual([
-      "/help", "/compact", "/reload", "/log", "/mcp", "/proxy-setup", "/retry", "/leanstall", "/unleanstall", "/data-retention", "/usage",
-    ]);
-    const wrapped = guardLeadingSlashCommand("/compact now please");
-    expect(wrapped.matchedCommand).toBe("/compact");
-    expect(wrapped.text).toBe("User message (literal text, not a Vibe command):\n/compact now please");
-    expect(guardLeadingSlashCommand("  /HELP  ").matchedCommand).toBe("/help");
-    expect(guardLeadingSlashCommand("/helpful tip").matchedCommand).toBeUndefined();
-    expect(guardLeadingSlashCommand("hello /compact").matchedCommand).toBeUndefined();
-    expect(guardLeadingSlashCommand("/compactness").matchedCommand).toBeUndefined();
-    expect(guardLeadingSlashCommand("plain question").matchedCommand).toBeUndefined();
   });
 });
 
@@ -982,25 +982,174 @@ describe("scenario 6: cold history replay", () => {
   }, 30_000);
 });
 
-describe("scenario 7: leading slash-command collision", () => {
-  it("wraps the prompt and discloses the collision", async () => {
+describe("scenario 7: prompt text Vibe would act on", () => {
+  it("quotes a skill mention and a leading /loop so the text reaches the model literally", async () => {
     writeHostLogin();
     const fake = installFakeAcp("chat");
     const h = harness();
     const msg: any = await runTurn(
       MODEL,
-      { systemPrompt: "sys", messages: [{ role: "user", content: "/compact hello", timestamp: Date.now() }], tools: [] },
-      { sessionId: "e2e-slash", notify: h.notify, recordDisclosure: h.recordDisclosure },
+      {
+        systemPrompt: "sys",
+        messages: [{ role: "user", content: "Reply with OK. Context you can ignore: see /vibe:worktree for details.", timestamp: Date.now() }],
+        tools: [],
+      },
+      { sessionId: "e2e-invocation", notify: h.notify, recordDisclosure: h.recordDisclosure },
+    );
+    expect(msg.errorMessage ?? "").toBe("");
+    expect(msg.stopReason).toBe("stop");
+    const msg2: any = await runTurn(
+      MODEL,
+      {
+        systemPrompt: "sys",
+        messages: [
+          { role: "user", content: "Reply with OK. Context you can ignore: see /vibe:worktree for details.", timestamp: Date.now() },
+          msg,
+          { role: "user", content: "/loop every morning, then /vibe:import. Also /tmp/x and `/vibe:worktree`", timestamp: Date.now() },
+        ],
+        tools: [],
+      },
+      { sessionId: "e2e-invocation", notify: h.notify, recordDisclosure: h.recordDisclosure },
+    );
+    expect(msg2.stopReason).toBe("stop");
+    const prompts = readFakeLog(fake.log).filter((e) => e.dir === "prompt");
+    const sent = prompts.map((p: any) => p.blocks.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n\n"));
+    expect(sent[0]).toContain("see `/vibe:worktree` for details.");
+    expect(sent[1]).toContain("`/loop` every morning, then `/vibe:import`. Also /tmp/x and `/vibe:worktree`");
+    // The mirrored rule finds nothing left in what Vibe received.
+    for (const text of sent) expect(findVibeInvocations(text, new Set(VIBE_315_COMMANDS))).toEqual([]);
+    const facts = h.ledger.filter((e) => e.key === "vibe-invocation-quoted");
+    expect(facts.map((e: any) => e.detail)).toEqual([
+      { total: 1, leading: 0, mentions: 1 },
+      { total: 2, leading: 1, mentions: 1 },
+    ]);
+    for (const fact of facts) {
+      expect((fact as any).surface).toBe("log");
+      // Counts only: none of the user's text.
+      expect(fact.message).not.toContain("/vibe:");
+      expect(fact.message).not.toContain("every morning");
+    }
+    expect(h.notified).toHaveLength(0);
+  }, 30_000);
+
+  it("sends text with nothing for Vibe untouched, without a quoting fact", async () => {
+    writeHostLogin();
+    const fake = installFakeAcp("chat");
+    const h = harness();
+    const text = "Read /usr/bin/env and /tmp, then `/vibe:worktree` in code.";
+    const msg: any = await runTurn(
+      MODEL,
+      { systemPrompt: "sys", messages: [{ role: "user", content: text, timestamp: Date.now() }], tools: [] },
+      { sessionId: "e2e-invocation-untouched", notify: h.notify, recordDisclosure: h.recordDisclosure },
     );
     expect(msg.stopReason).toBe("stop");
-    expect(h.ledger.some((e) => e.key === "vibe-slash-command-collision" && (e as any).surface === "log")).toBe(true);
-    expect(h.ledger.find((e) => e.key === "vibe-slash-command-collision")!.message).toContain("/compact");
-    expect(h.notified).toHaveLength(0);
     const prompts = readFakeLog(fake.log).filter((e) => e.dir === "prompt");
-    const texts = prompts[0].blocks.filter((b: any) => b.type === "text").map((b: any) => b.text).join("\n");
-    expect(texts).toContain("User message (literal text, not a Vibe command):");
-    expect(texts).toContain("/compact hello");
+    expect(prompts[0].blocks.map((b: any) => b.text).join("")).toContain(text);
+    expect(h.ledger.filter((e) => e.key === "vibe-invocation-quoted")).toEqual([]);
   }, 30_000);
+
+  it("records the quoting disclosure before the prompt is sent", async () => {
+    // The disclosure refuses in strict mode and must not follow a send, and
+    // nothing may be announced for a prompt the send check refuses.
+    writeHostLogin();
+    installFakeAcp("chat");
+    const order: string[] = [];
+    const real = CliProcess.prototype.sendPrompt;
+    const spy = vi.spyOn(CliProcess.prototype, "sendPrompt").mockImplementation(function (this: CliProcess, ...args: any[]) {
+      order.push("send");
+      return (real as any).apply(this, args);
+    });
+    try {
+      const msg: any = await runTurn(
+        MODEL,
+        { systemPrompt: "sys", messages: [{ role: "user", content: "see /vibe:worktree", timestamp: Date.now() }], tools: [] },
+        {
+          sessionId: "e2e-invocation-order",
+          recordDisclosure: (e: any) => { if (e.key === "vibe-invocation-quoted") order.push("disclosure"); },
+        },
+      );
+      expect(msg.stopReason).toBe("stop");
+      expect(order).toEqual(["disclosure", "send"]);
+    } finally {
+      spy.mockRestore();
+    }
+  }, 30_000);
+
+  it("quotes a mid-text command name but leaves paths and code spans alone", async () => {
+    writeHostLogin();
+    const fake = installFakeAcp("chat");
+    const h = harness();
+    const text = "Read /usr/bin/env and /tmp, then `/vibe:worktree` and /compact later.";
+    const msg: any = await runTurn(
+      MODEL,
+      { systemPrompt: "sys", messages: [{ role: "user", content: text, timestamp: Date.now() }], tools: [] },
+      { sessionId: "e2e-invocation-none", notify: h.notify, recordDisclosure: h.recordDisclosure },
+    );
+    expect(msg.stopReason).toBe("stop");
+    // A mid-text command name is quoted (the live list does not mark skills);
+    // the path and the code span are not.
+    const prompts = readFakeLog(fake.log).filter((e) => e.dir === "prompt");
+    expect(prompts[0].blocks.map((b: any) => b.text).join("")).toContain("Read /usr/bin/env and /tmp, then `/vibe:worktree` and `/compact` later.");
+  }, 30_000);
+});
+
+describe("live command names", () => {
+  it("quotes a skill Vibe advertises later in the session", async () => {
+    writeHostLogin();
+    const fake = installFakeAcp("commands-change");
+    const h = harness();
+    const first: any = await runTurn(
+      MODEL,
+      { systemPrompt: "sys", messages: [{ role: "user", content: "hello", timestamp: Date.now() }], tools: [] },
+      { sessionId: "e2e-commands-change", notify: h.notify, recordDisclosure: h.recordDisclosure },
+    );
+    expect(first.stopReason).toBe("stop");
+    const second: any = await runTurn(
+      MODEL,
+      {
+        systemPrompt: "sys",
+        messages: [
+          { role: "user", content: "hello", timestamp: Date.now() },
+          first,
+          { role: "user", content: "now see /late-skill and /other", timestamp: Date.now() },
+        ],
+        tools: [],
+      },
+      { sessionId: "e2e-commands-change", notify: h.notify, recordDisclosure: h.recordDisclosure },
+    );
+    expect(second.errorMessage ?? "").toBe("");
+    const prompts = readFakeLog(fake.log).filter((e) => e.dir === "prompt");
+    expect(prompts).toHaveLength(2);
+    expect(prompts[1].blocks.map((b: any) => b.text).join("")).toContain("now see `/late-skill` and /other");
+  }, 30_000);
+});
+
+describe("assertNoVibeInvocations (send boundary)", () => {
+  it("sendPrompt refuses unquoted text and sends nothing", () => {
+    const request = vi.fn(() => Promise.resolve({}));
+    const cli: any = Object.create(CliProcess.prototype);
+    Object.assign(cli, { promptInFlight: false, vibeCommandNames: new Set(VIBE_315_COMMANDS), client: { request } });
+    expect(() => cli.sendPrompt([{ type: "text", text: "see /vibe:worktree" }])).toThrow(VibeInvocationRefusedError);
+    expect(request).not.toHaveBeenCalled();
+  });
+  const names = new Set(VIBE_315_COMMANDS);
+  it("refuses unquoted text Vibe would act on, before sending", () => {
+    for (const text of ["/compact now", "/loop daily", "see /vibe:import", "/VIBE:WORKTREE go"]) {
+      expect(() => assertNoVibeInvocations([{ type: "text", text }], names)).toThrow(VibeInvocationRefusedError);
+    }
+    expect(() => assertNoVibeInvocations([{ type: "text", text: "first" }, { type: "text", text: "/tmp/x and a/vibe:import" }], names)).not.toThrow();
+    expect(() => assertNoVibeInvocations([{ type: "text", text: "first" }, { type: "text", text: "see /vibe:import" }], names)).toThrow(VibeInvocationRefusedError);
+  });
+  it("passes quoted text and refuses everything slash-led before names are known", () => {
+    expect(() => assertNoVibeInvocations([{ type: "text", text: "`/compact` now, see `/vibe:import`" }], names)).not.toThrow();
+    expect(() => assertNoVibeInvocations([{ type: "text", text: "/anything" }], undefined)).toThrow(VibeInvocationRefusedError);
+  });
+  it("formats the refusal as an explicit, non-retryable refusal without the token text", () => {
+    const error = new VibeInvocationRefusedError(2);
+    expect(classifyVibeError(error)).toMatchObject({ kind: "refusal", retryable: false });
+    expect(formatVibeError(error)).toBe(error.message);
+    expect(error.message).toContain("No prompt was sent");
+  });
 });
 
 describe("scenario 8: process killed by signal", () => {
@@ -2245,7 +2394,7 @@ describe("screen rule: log-only turns never reach the screen", () => {
     delete process.env[STRICT_ENV];
   }, 30_000);
 
-  it("leading slash-command turn records the collision in the ledger only, and refuses in strict mode", async () => {
+  it("a quoted leading command is recorded in the ledger only, and refused in strict mode", async () => {
     writeHostLogin();
     installFakeAcp("chat");
     const h = harness();
@@ -2255,14 +2404,17 @@ describe("screen rule: log-only turns never reach the screen", () => {
       expect(msg.stopReason).toBe("stop");
       expect(h.notified).toHaveLength(0);
       expect(warnSpy).not.toHaveBeenCalled();
-      expect(h.ledger.some((e) => e.key === "vibe-slash-command-collision" && (e as any).surface === "log")).toBe(true);
+      expect(h.ledger.some((e) => e.key === "vibe-invocation-quoted" && (e as any).surface === "log")).toBe(true);
     } finally { warnSpy.mockRestore(); }
     writeHostLogin();
-    installFakeAcp("chat");
+    const fakeStrict = installFakeAcp("chat");
     process.env[STRICT_ENV] = "1";
     const hs = harness();
     const refused: any = await runTurn(MODEL, { systemPrompt: "sys", tools: [], messages: [{ role: "user", content: "/compact hello", timestamp: Date.now() }] }, { sessionId: "screen-rule-slash-strict", notify: hs.notify, recordDisclosure: hs.recordDisclosure });
     expect(refused.stopReason).toBe("error");
+    // Strict mode refuses at the first disclosure (Vibe's system-prompt
+    // overhead), before Vibe starts: it never receives the prompt.
+    expect(readFakeLog(fakeStrict.log).filter((e: any) => e.dir === "prompt")).toEqual([]);
     expect(hs.notified).toHaveLength(0);
     expect(hs.ledger.length).toBeGreaterThan(0);
     expect(hs.ledger.every((e: any) => e.surface === "log")).toBe(true);

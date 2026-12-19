@@ -19,7 +19,7 @@ import {
   rememberDisclosure,
   rememberDisclosureForScope,
   resetDisclosuresForTests,
-  slashCommandCollisionDisclosure,
+  vibeInvocationQuotedDisclosure,
   strictTransport,
   systemOverheadDisclosure,
   toolResultSpillDisclosure,
@@ -215,7 +215,7 @@ describe("strict mode refuses each disclosure cause", () => {
     ["promptBlockSeparation", promptBlockSeparationDisclosure()],
     ["olderImages", olderImagesDisclosure()],
     ["imageAttachmentLimit", imageAttachmentLimitDisclosure(9, 8)],
-    ["slashCommandCollision", slashCommandCollisionDisclosure("/compact")],
+    ["vibeInvocationQuoted", vibeInvocationQuotedDisclosure({ total: 1, leading: 1, mentions: 0 })],
   ];
   for (const [label, disclosure] of cases) {
     it(`refuses ${label} while strict`, () => {
@@ -318,11 +318,12 @@ describe("exact disclosure text", () => {
       message:
         "Mistral Vibe sends only the 8 most recent images in each request (Vibe 3.1.5 mistralai_vibe_local_harness adapters/mistral.py _keep_recent_images) and replaces each older one with the text \"[Image removed: only the 8 most recent images are sent]\"; Pi kept the original attachments.",
     });
-    expect(slashCommandCollisionDisclosure("/compact")).toEqual({
-      key: "vibe-slash-command-collision",
+    expect(vibeInvocationQuotedDisclosure({ total: 2, leading: 1, mentions: 1 })).toEqual({
+      key: "vibe-invocation-quoted",
       surface: "log",
       message:
-        "Mistral Vibe ACP intercepts leading slash command /compact; wrapped prompt text so it reaches the model.",
+        "Mistral Vibe treats a leading /command or /loop and /skill mentions in prompt text as instructions; the tether wrapped 2 such token(s) in backticks so the text reaches the model literally.",
+      detail: { total: 2, leading: 1, mentions: 1 },
     });
   });
 });
@@ -331,7 +332,7 @@ describe("screen vs log disclosure surfaces", () => {
   const logCases: Array<[string, () => any]> = [
     ["systemOverhead", systemOverheadDisclosure],
     ["builtinSchemas", builtinSchemasDisclosure],
-    ["slashCommandCollision", () => slashCommandCollisionDisclosure("/compact")],
+    ["vibeInvocationQuoted", () => vibeInvocationQuotedDisclosure({ total: 1, leading: 1, mentions: 0 })],
   ];
   const screenCases: Array<[string, () => any]> = [
     ["toolResultSpill", () => toolResultSpillDisclosure("read", 20_000)],
@@ -352,7 +353,7 @@ describe("screen vs log disclosure surfaces", () => {
     expect(promptBlockSeparationDisclosure().surface).toBe("screen");
     expect(unsupportedControlDisclosure("maxTokens").surface).toBe("screen");
     expect(parkedProcessExitDisclosure({ signal: "SIGKILL" }).surface).toBe("screen");
-    expect(slashCommandCollisionDisclosure("/help").surface).toBe("log");
+    expect(vibeInvocationQuotedDisclosure({ total: 1, leading: 0, mentions: 1 }).surface).toBe("log");
     expect(toolResultSpillDisclosure("read", 20_000).surface).toBe("screen");
     expect(autoCompactionDisclosure().surface).toBe("screen");
     expect(coldReplayDisclosure().surface).toBe("screen");
@@ -443,7 +444,7 @@ describe("screen vs log disclosure surfaces", () => {
     expect(ledger[0]?.surface).toBe("screen");
   });
 
-  it("exports PERMANENT_ROUTE_FACTS summarizing the 5 standing route facts (log-only disclosures: systemOverhead, builtinSchemas, slashCommandCollision)", () => {
+  it("exports PERMANENT_ROUTE_FACTS summarizing the 5 standing route facts (log-only disclosures: systemOverhead, builtinSchemas, vibeInvocationQuoted)", () => {
     const facts = PERMANENT_ROUTE_FACTS;
     expect(Array.isArray(facts)).toBe(true);
     expect(facts).toHaveLength(5);
@@ -454,7 +455,7 @@ describe("screen vs log disclosure surfaces", () => {
     expect(joined).toContain("separates images");
     expect(joined).toContain("temperature");
     expect(joined).toContain("maxTokens");
-    expect(joined.toLowerCase()).toContain("slash");
+    expect(joined).toContain("backticks");
   });
 });
 

@@ -1,3 +1,4 @@
+import { quoteVibeInvocations } from "./vibe-invocations.js";
 import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
 import { hostLoginPath } from "./data-dir.js";
@@ -22,7 +23,6 @@ import { matchesPrefix, requestSignature } from "pi-tether-core/request";
 import {
   VIBE_MAX_PROMPT_IMAGES,
   countBlockImages,
-  guardLeadingSlashCommand,
   hasPromptBlockSeparation,
   hasThinkingBlocks,
   hasWarmImageWindowOverflow,
@@ -32,6 +32,7 @@ import {
   type PromptBlock,
 } from "./pi-context.js";
 import {
+  assertNoVibeInvocations,
   CliProcess,
   classifyPromptUsageFormat,
   getCliProcess,
@@ -56,7 +57,7 @@ import {
   olderImagesDisclosure,
   parkedProcessExitDisclosure,
   promptBlockSeparationDisclosure,
-  slashCommandCollisionDisclosure,
+  vibeInvocationQuotedDisclosure,
   strictTransport,
   systemOverheadDisclosure,
   toolResultSpillDisclosure,
@@ -702,21 +703,6 @@ export function streamViaAcp(
         if (hasPromptBlockSeparation(promptBlocks)) {
           emit(promptBlockSeparationDisclosure());
         }
-        const firstTextIndex = promptBlocks.findIndex((b) => b.type === "text");
-        if (firstTextIndex >= 0) {
-          const block = promptBlocks[firstTextIndex]!;
-          if (block.type === "text") {
-            const guarded = guardLeadingSlashCommand(block.text);
-            if (guarded.matchedCommand) {
-              promptBlocks = [
-                ...promptBlocks.slice(0, firstTextIndex),
-                { type: "text", text: guarded.text },
-                ...promptBlocks.slice(firstTextIndex + 1),
-              ];
-              emit(slashCommandCollisionDisclosure(guarded.matchedCommand));
-            }
-          }
-        }
       } catch (error) {
         if (cli && !imageLimitRefusal) {
           try {
@@ -994,6 +980,22 @@ export function streamViaAcp(
       assertImageSupport(model.id, promptBlocks);
       try {
         options?.signal?.throwIfAborted();
+        // Every text block, replayed history included, reaches the model
+        // literally: quote what Vibe would act on, using the names this live
+        // process advertised (see vibe-invocations.ts). sendPrompt re-checks.
+        const quoted = quoteVibeInvocations(
+          promptBlocks.flatMap((b) => (b.type === "text" ? [b.text] : [])),
+          live.vibeCommandNames,
+        );
+        if (quoted.quoted.total > 0) {
+          let next = 0;
+          promptBlocks = promptBlocks.map((b) => (b.type === "text" ? { type: "text", text: quoted.texts[next++]! } : b));
+        }
+        // Refuse before recording or announcing anything: the same check
+        // sendPrompt runs at the send boundary. The disclosure itself refuses
+        // in strict mode, so it must also come before the send.
+        assertNoVibeInvocations(promptBlocks, live.vibeCommandNames);
+        if (quoted.quoted.total > 0) emit(vibeInvocationQuotedDisclosure(quoted.quoted));
         options?.nativeSearch?.announce();
         live.sendPrompt(promptBlocks);
       } catch (error) {

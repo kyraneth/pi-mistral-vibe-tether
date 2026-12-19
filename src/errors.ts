@@ -139,6 +139,22 @@ export class VibeCompactionStoppedError extends Error {
   }
 }
 
+/**
+ * The final prompt still holds text Vibe would act on (a command, `/loop` or a
+ * skill invocation) after the tether quoted it. Refused before anything is
+ * sent; the token text is not repeated here.
+ */
+export class VibeInvocationRefusedError extends Error {
+  readonly count: number;
+  constructor(count: number) {
+    super(
+      `The tether refused to send this prompt: after quoting, Mistral Vibe would still treat ${count} token(s) as a command, /loop or skill invocation and change what the model sees. No prompt was sent.`,
+    );
+    this.name = "VibeInvocationRefusedError";
+    this.count = count;
+  }
+}
+
 export class VibeProcessExitError extends Error {
   readonly exitCode: number | null;
   readonly signal: NodeJS.Signals | null;
@@ -200,6 +216,9 @@ export function classifyVibeError(error: unknown): ClassifiedVibeError {
   // threshold digits must never match quota/rate prose such as 402 or 429.
   if (error instanceof VibeCompactionStoppedError) {
     return { kind: "context_overflow", message: error.message, retryable: false };
+  }
+  if (error instanceof VibeInvocationRefusedError) {
+    return { kind: "refusal", message: error.message, retryable: false };
   }
   // Typed process exit wins over every text pattern.
   if (error instanceof VibeProcessExitError) {
@@ -305,6 +324,7 @@ export function classifyVibeError(error: unknown): ClassifiedVibeError {
 /** The user-facing sentence for a classified cause. */
 export function formatVibeError(error: unknown): string {
   if (error instanceof VibeCompactionStoppedError) return sanitizeUntrustedDiagnostic(error.message);
+  if (error instanceof VibeInvocationRefusedError) return sanitizeUntrustedDiagnostic(error.message);
   const classified = classifyVibeError(error);
   switch (classified.kind) {
     case "signal_kill":

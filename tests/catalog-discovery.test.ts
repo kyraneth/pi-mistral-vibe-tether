@@ -378,3 +378,25 @@ describe("parseCliRequestedThinking", () => {
     expect(parseCliRequestedThinking(["--model", "mistral-vibe/deepseek-v4-1-flash-1017:bogus"])).toBeUndefined();
   });
 });
+
+describe("list rates follow Mistral's published price table", () => {
+  // https://docs.mistral.ai/inference/pricing (Input | Cached input | Output,
+  // USD per 1M tokens) and the prompt-caching guide, which bills a request as
+  // uncached input + cached input + output with no cache-write charge.
+  const published: Record<string, [number, number, number]> = {
+    "deepseek-v4-1-flash-1017": [0.3, 0.007, 1.2],
+    "mistral-large-4-0": [0.7, 0.07, 2.1],
+    "zai-glm-5-3": [1.4, 0.14, 4.4],
+    "zai-glm-5-3-flash": [0.15, 0.03, 0.5],
+  };
+
+  it.each(Object.entries(published))("%s matches input, cached input and output", (id, [input, cacheRead, output]) => {
+    expect(MISTRAL_LIST_COSTS[id]).toMatchObject({ input, cacheRead, output });
+  });
+
+  it("declares no cache-write charge for any listed model", () => {
+    for (const [id, cost] of Object.entries(MISTRAL_LIST_COSTS)) {
+      expect({ id, cacheWrite: cost.cacheWrite }).toEqual({ id, cacheWrite: 0 });
+    }
+  });
+});

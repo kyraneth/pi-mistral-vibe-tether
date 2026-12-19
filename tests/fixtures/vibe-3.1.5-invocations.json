@@ -1,0 +1,16542 @@
+{
+"vibe": "3.1.5",
+"commands": [
+"compact",
+"data-retention",
+"help",
+"leanstall",
+"log",
+"mcp",
+"proxy-setup",
+"reload",
+"retry",
+"unleanstall"
+],
+"skills": [
+"vibe:create-plugin",
+"vibe:import",
+"vibe:skill-creator",
+"vibe:worktree"
+],
+"cases": [
+{
+"blocks": [
+"Reply with exactly the word OK and nothing else. Context you can ignore: see /vibe:worktree for details."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/loop every morning check the news"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"/LOOP"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"  /loop"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loops are fun"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact now please"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  /HELP  "
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/helpful tip"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"hello /compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/VIBE:WORKTREE do it"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"see /vibe:import."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"see (/vibe:import)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x/vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`/vibe:import`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```\n/vibe:import\n```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~\n/vibe:import\n~~~ and /vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"a /vibe:Worktree b"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a /vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"a\u001c/vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"a /vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"a﻿/vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:import:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`x /vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"/usr/bin/env and /tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop /vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"```py\ncode\n```\n/vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"/ /vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"text\n\n/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"/vibe:create-plugin/extra"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:import.)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``/vibe:import``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+""
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/ vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/\nvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"  / VIBE:IMPORT now"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"/ hello"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/é``b /vibe:worktree ``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"first block",
+"see /vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"/loop",
+"/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"```",
+"/vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a",
+"```\nb",
+"/vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/",
+"vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+" é-\n~~~\n\n```\n   /compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a",
+"``K)```/vibe:skill-creator'K'/tmp",
+"x/tmp /\n~~~\n\t?K)/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-,/Loop.",
+"/vibe:skill-creator",
+"/compact/  `./tmp/VIBE:IMPORTx   "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"\n/\n```\n/,? ?",
+"/vibe:worktree/help:  \n\u001c`/ ."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(vibe:import:﻿/vibe:worktree-/usr/bin\n\n/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"vibe:import\n~~~\n\n```\n/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\ta("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin/VIBE:IMPORT\u001cvibe:import/usr/bin/usr/bin\nK",
+"/tmpavibe:import )"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import/help",
+"\nKVIBE:WORKTREE?\n```\n\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t-x  /helpKvibe:import "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE\n /  ",
+" a)/vibe:skill-creator",
+"\n```\n?``/vibe:worktreex?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ?``?(\t```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-\n```\n/tmp:vibe:importa~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n /Loop/vibe:skill-creator:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~K)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",\t﻿  \n:aVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree)/vibe:worktree```("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+" "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```'-/vibe:skill-creator:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"://help﻿\n```\n",
+"/Loop\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~x'  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``\n/VIBE:IMPORT/compact/vibe:worktree /usr/bin~~~/vibe:skill-creatorvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`/vibe:skill-creatora-/compact\t/loop?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT﻿ ``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/helpvibe:import/help/loop",
+"\n```\n "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT,x/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact a/loop﻿  K ",
+"\u001cx\t~~~``éK)/vibe:skill-creator",
+"\u001c\n﻿\u001c("
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"( vibe:import(~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K /vibe:worktree/VIBE:IMPORT/. ./tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ﻿\n~~~\nx.x ",
+"/VIBE:IMPORT\n~~~\n\n```\n  )",
+"/help é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"//VIBE:IMPORT/Loop).﻿\n~~~\n??"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`  )/vibe:skill-creator'~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c /\t/tmp\u001c`/( ",
+":~~~vibe:import/~~~\u001c ` vibe:import",
+"\n~~~\n:vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`",
+"\t/```\t'/loop(",
+")x(-`/compact/usr/bin?VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+""
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"? (vibe:import?/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp",
+"'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT/vibe:worktree:`/vibe:worktree",
+"é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator(K  VIBE:WORKTREE/Loop  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t: vibe:importxa/vibe:worktree",
+":```/vibe:worktree(VIBE:WORKTREEVIBE:WORKTREE/help",
+"```\n```\nax\tx\n```\n/vibe:skill-creator\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a  /help?\t/vibe:skill-creator~~~/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  ```  /vibe:worktree~~~:",
+"é'/usr/bin-éé /usr/bin",
+"/vibe:worktree?~~~\n``-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~:/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+". -é``/tmp  x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n\t ')```é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a/usr/bin``)/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``':é\u001cVIBE:WORKTREE",
+".`﻿/",
+"?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(/VIBE:IMPORT",
+"\n`﻿)\n```\n)/Loop\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import``/loop",
+"("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator",
+"/",
+"   ``é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"/compact",
+"/loop`?",
+"./vibe:worktree `` VIBE:WORKTREEx/loop./help"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-'```\n(/﻿",
+"x /help/compact/usr/bin\n```\n "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmpé\t?K",
+" x/compact/",
+"vibe:import/help "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \n~~~\n  ()"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",a//usr/bin\n~~~\n```//tmpvibe:import",
+" ﻿K/compact/vibe:worktree",
+"`/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ```-)./help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  'é/vibe:worktree(/Loop\n/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-\n~~~\n./tmp/tmp,vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é aa```:\tK/compact\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n ````/Loop",
+"/vibe:worktree/VIBE:IMPORTvibe:import/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT~~~'/vibe:skill-creator -",
+"/tmp-,vibe:import``",
+"vibe:import`/usr/bin\n~~~\n-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":x.```",
+"vibe:import/VIBE:IMPORT-",
+",/VIBE:IMPORT /vibe:skill-creator/vibe:skill-creator \n```\n)```\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'﻿/vibe:worktree?\t/Loop\u001c) ",
+"?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\né/usr/bin\n~~~\n```)/vibe:worktree/vibe:skill-creator",
+"./tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  /vibe:worktree)/compact "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")\n~~~\nVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import\t(",
+"):é/vibe:skill-creator/helpVIBE:WORKTREE﻿\n/usr/bin/vibe:skill-creator",
+"VIBE:WORKTREE-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp.\n~~~\n ``,\n```\n  /vibe:skill-creator\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \u001c),K``\n~~~\n)",
+"vibe:importvibe:import\né`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n-\n",
+".,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",/usr/bin/VIBE:IMPORT/usr/bin/Loop/compact",
+"("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp  )`\n/compact",
+"/\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",/tmp.\téVIBE:WORKTREE﻿\n~~~\n'VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿VIBE:WORKTREE",
+".'﻿a/loop",
+":/help "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n(/tmp/usr/bin``/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n(K\n é,("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``\t/tmp\t/VIBE:IMPORT/compact",
+")/vibe:skill-creator\n(--/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/.",
+"````/Loop:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help/compact:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t,?~~~ "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"//tmpé/loopx/vibe:skill-creator\n```\n/usr/bin "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")VIBE:WORKTREE \n```\né\n/help`/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin/compact/help\n~~~\n/help//",
+"/vibe:worktree )évibe:importvibe:import \n/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a/tmpa``/loop.﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop \t  \t"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"-\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".a/loop :a/help,?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:importK  ﻿",
+"(/vibe:skill-creator(\n```\n/tmp/compact/compact/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creatorK:?~~~  \n",
+"  /vibe:skill-creator?/compact  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ﻿x ?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help  (~~~ /tmp:  ",
+"`'/vibe:worktree:",
+"/VIBE:IMPORT/VIBE:IMPORT/vibe:skill-creator/loop/"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-/vibe:skill-creator x",
+"\nvibe:import/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(a    /tmp",
+"/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿'(a /usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help\u001caé-``",
+"a/VIBE:IMPORT"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help~~~ \n~~~\n./vibe:skill-creator\t/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loopé\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT`éK/LoopVIBE:WORKTREE("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+" .K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" -VIBE:WORKTREE,?/usr/bin ```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``, /usr/binavibe:import /usr/bin\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a-(/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin",
+"~~~)\n```\n "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x'.",
+"vibe:import/help'é/loop",
+"\u001c  / "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-.\u001c\n~~~\n/usr/bin\n~~~\n/tmpé",
+"/VIBE:IMPORT",
+",a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿/Loop(/vibe:skill-creatorxé/compact```/helpK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/helpx(/VIBE:IMPORT \n```\nvibe:importa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿a/usr/bin- . )/loop",
+"  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREEVIBE:WORKTREE/loop(",
+" K/vibe:skill-creatora"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")vibe:import/usr/bin`/Loop~~~  ",
+",\n~~~\n~~~K?~~~ x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-\t/VIBE:IMPORT-a/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c",
+":.`)",
+"\t/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'/loop",
+"/help.\n ```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact'/loop(é/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop?~~~é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/helpvibe:import﻿/loop-/vibe:skill-creator/help//compact",
+"/vibe:skill-creatorvibe:import\n```\n\u001c/``/vibe:skill-creator",
+"//compact﻿ 'é\tvibe:import  "
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /Loop/Loop/usr/bin",
+"K/Loop\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree",
+")xx(",
+"  :/tmp\u001c.//."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/loop` é/vibe:skill-creator( \n~~~\né"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?/~~~``K/tmp/tmp``/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?\n```\n/tmp-.(a~~~/VIBE:IMPORT."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a/vibe:worktree\n```\n/VIBE:IMPORT/vibe:skill-creator~~~ ",
+"\t/help-/helpvibe:import/Loop/tmp/vibe:worktree",
+"/compact ' /Loop)/loop/vibe:worktree/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+": /usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT  éxK",
+"`//compact",
+"vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"?(`'/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator.\u001cvibe:import-/tmp/tmp",
+"''~~~a\n~~~\n",
+"/~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"xvibe:import(﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help/vibe:skill-creator?/loop~~~",
+" /Loopvibe:import) -a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",éK`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin/help,/compact/vibe:worktree",
+"```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c\u001c-.(x",
+"vibe:importé\u001c\t\u001cx.",
+"-/vibe:worktreeé`/tmp?```/tmp,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"aK~~~/compact/VIBE:IMPORT",
+"/usr/bin/loop "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é'?/usr/bin  vibe:import/vibe:skill-creator\n```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/\n~~~\nx\n```\n' . "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`-``` /("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(/)vibe:import\n~~~\n "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```/compact/VIBE:WORKTREE",
+"``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop)",
+"x (:''/usr/bin\n~~~\n\u001cx",
+"-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K??"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n/VIBE:IMPORT  /vibe:skill-creator '(\n~~~\n~~~",
+"```vibe:import/usr/bin ",
+"é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿?~~~/VIBE:IMPORT -/",
+"K`-a   "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator\n\n~~~\nx/compactVIBE:WORKTREE",
+"﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+":VIBE:WORKTREE/vibe:skill-creator/VIBE:IMPORT-VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help/loopx)~~~",
+"``/vibe:skill-creatorVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`/loop/usr/bin/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  \t\n\n~~~\nvibe:import /compact/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree:```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop)\n) /help",
+" /usr/bin(VIBE:WORKTREE,.\n```\n(-",
+"``` VIBE:WORKTREE/tmp. vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`- ~~~a/ x//VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help\n\n```\n(    ",
+"/usr/bin```/vibe:skill-creator a/tmp\u001c```"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")",
+"\n﻿/tmp/Loop/loop("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin/usr/bin/vibe:worktree\u001c/tmp("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" //VIBE:IMPORT)/Loop\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",``/loop",
+"/usr/bin`/vibe:skill-creator\u001c ",
+"/Loopx  /help/vibe:worktree\n~~~\n``/VIBE:IMPORT,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\nK ",
+" é\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin````",
+"./compactx```/tmpé/VIBE:IMPORT-",
+"\n```\n ?\n```\n-\n~~~\né"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ﻿VIBE:WORKTREE,)/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a?/\u001c",
+"/usr/bin/compact  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K/tmp)a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp)/vibe:worktree/tmpaé/compact/loop  ",
+"K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp  é/vibe:worktree vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")\n```\n/loopVIBE:WORKTREE/loop "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`\u001c",
+"K/vibe:worktree, x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import\n``\t:K﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\nxx'\n```\n/ ",
+"é)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-~~~,\n~~~\n/usr/bin\t\u001c",
+"``/K'./tmp/usr/bin/vibe:worktree",
+"\n```\nVIBE:WORKTREE'/vibe:skill-creator "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n\u001cé\n~~~\n\u001c/Loop./usr/bin)/loop",
+"/vibe:skill-creator```/tmpvibe:import ﻿ -x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:importé\n~~~\nK\t",
+"/vibe:worktree/usr/bin? /. ",
+"a/usr/bin\t~~~\n~~~\n\na/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"( \t/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"//loop/loop  /vibe:skill-creatorK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE,/help  -"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/vibe:worktreeVIBE:WORKTREE/usr/bin  ﻿)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help",
+"éé:/tmp/help//loop",
+"/loop?﻿\n~~~\nvibe:import \u001cé"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(/vibe:skill-creator '  `'.\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")\n```\nvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".`)/help/usr/bin```\t",
+"/compact?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`",
+".K\t\n~~~\n ",
+"'',éx/compact  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop\t/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"K`\t /compacté\n~~~\n/tmp "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿/loop.,/usr/bin~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n﻿(`   /compact/compact/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator?a  /help/usr/bin(:/tmp  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```~~~/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+" 'VIBE:WORKTREEx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compactx~~~ \n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`` /vibe:skill-creator/loop```/vibe:skill-creator:/vibe:skill-creator/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT/loop````'/help/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import /compact'```:  VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \u001c/Loop'/tmp,(~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'`(:.:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin ﻿(``.",
+"/vibe:worktree/Loop-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",/usr/bin\t``x:/compact ,",
+"/",
+"/x "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é'```.x."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" é "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import/:/vibe:worktree:/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  ﻿(  x\u001c/ ",
+"/tmp\tVIBE:WORKTREE/usr/bin`` \t/VIBE:IMPORT-/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c./usr/bin`",
+"'  /vibe:worktree",
+" ``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/usr/binx,)éVIBE:WORKTREEK? "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact\n"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``~~~."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-xé~~~/Loop/loop``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/tmp\t  /loop ",
+"vibe:import/Loop/usr/bin'/tmp./vibe:worktree:/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":\nx:/compact",
+"/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop:?xVIBE:WORKTREE- "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```\n```\nVIBE:WORKTREE -.VIBE:WORKTREE",
+"/help/tmp",
+"/tmp/vibe:skill-creator```/loop/tmp/tmpvibe:import -"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp\n```\n/usr/bin,x/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator`-\u001c/VIBE:IMPORT)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n(``'/compact/VIBE:IMPORT~~~x)",
+"``﻿\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin`",
+" \u001c/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+".',"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"K'/usr/bin/vibe:worktreea(```",
+")"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`(  /usr/bin\n/tmp```\n/Loop`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t'",
+"\t\n~~~\n-",
+"vibe:import/tmp ("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop\t/compact",
+"``x` ",
+"\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"é //vibe:worktree/vibe:worktree/loop /help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"xvibe:import  VIBE:WORKTREE/loop ```",
+"xavibe:import/compact ```",
+"a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n/vibe:worktree\n```\n/helpx\n~~~\nVIBE:WORKTREE-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"﻿VIBE:WORKTREE/VIBE:IMPORT`(//",
+"/vibe:worktree?(./tmp: "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help:/vibe:worktree?(("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp\u001c/compact",
+"'",
+"'/vibe:skill-creator/compactx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"./help/usr/bin",
+"/vibe:worktree~~~﻿~~~`).",
+"\n```\n/loop/usr/bin`/xa```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?﻿\t/vibe:skill-creator/usr/bina/VIBE:IMPORT``",
+")",
+"'é .Ké"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n..",
+"``",
+"````VIBE:WORKTREE\u001c,\t/vibe:worktree/usr/bin(:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")VIBE:WORKTREE)﻿",
+"/loop/Loop\u001c\n~~~\n\u001c/compactévibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop \n/Loop,"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"  .)\u001c/usr/bin/compact \n~~~\nvibe:import  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/help(/tmp```",
+"~~~/é /help~~~\u001c:",
+"/Loop/VIBE:IMPORT \u001c/-\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n\n~~~\n(/loop  \u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(\t  \n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" .:é﻿```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop\n"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+" )x`/Loop/vibe:skill-creator.",
+"  x,(vibe:import /loop/loop",
+"``x/tmp/vibe:worktree﻿/Loop/vibe:skill-creator/VIBE:IMPORT\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ~~~/Loopvibe:import/é\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin/compact\n```\n\u001c)é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ,(/``:/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE(/usr/bin.\u001c  ?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop)/loop~~~\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿ /vibe:skill-creator'/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".\t("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K'\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" a",
+"/vibe:skill-creator(vibe:import``",
+"' `(/help\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE/Loop'\u001c`/VIBE:IMPORTa",
+"/'VIBE:WORKTREE\n/VIBE:IMPORT/usr/binVIBE:WORKTREE\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT-\n```\n.vibe:import/Loop/vibe:worktree/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~\n/VIBE:IMPORT: a./",
+"\n```\n```\n```\na'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n-/usr/bin'\n```\na"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x`?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORTVIBE:WORKTREE,```\n```\n",
+"é/vibe:skill-creator\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``K~~~``/Loop/VIBE:IMPORT  `a\n~~~\n",
+"﻿/tmp  ﻿\tK/vibe:skill-creator",
+"vibe:import:aa)\n/vibe:skill-creator?:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmpé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator''K- vibe:import/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact?/compact'\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT K~~~/vibe:worktree\n~~~\n:/tmp",
+"vibe:import':,```",
+"/VIBE:IMPORT/vibe:skill-creator ~~~ 'é/compact)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"/loop\n\n```\n",
+"-`````)\u001c"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``,  ```K",
+"/helpvibe:import)\n",
+"?\n```\n``~~~(~~~x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /VIBE:IMPORT/tmp\n\n~~~\n/tmp~~~/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \n~~~\n/compactVIBE:WORKTREE-/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree/usr/binéa\n`/vibe:worktree-",
+"/tmp évibe:import ﻿,/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x/vibe:worktreeVIBE:WORKTREE﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree.)\n/vibe:skill-creator/vibe:worktree,/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'K",
+"\u001c?-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~,/usr/bin/Loop`/compact/vibe:worktree~~~/Loop?",
+"VIBE:WORKTREE/VIBE:IMPORT`",
+".?\n~~~\n\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/",
+"K .~~~~~~﻿/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```x\n```\n`/loop   \tvibe:import-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c /help\na\n~~~\n/"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x(\n?```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktreevibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop``/usr/bin/)\tVIBE:WORKTREE/VIBE:IMPORTé ",
+",/help \n~~~\n/VIBE:IMPORT'\n```\n'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop﻿`/Loop\n'/tmp/compact./compact",
+"éa(é/loop/usr/bin  /Loop",
+",(\n```\nvibe:import,﻿ "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \nx﻿``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".",
+"/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"/tmp./vibe:worktree/\n```\n/help/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".,\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/Loop/vibe:skill-creator/usr/bin/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n  ﻿?﻿\n)\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT```﻿: ?)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help'/vibe:worktree/compact/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿\n~~~\n/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help\u001c/usr/bin",
+"/Loopx/"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  'vibe:importVIBE:WORKTREE/VIBE:IMPORT\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact``   VIBE:WORKTREE/Loop\n",
+"/? \n```\n```vibe:import\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-~~~/\u001c/usr/bin,/vibe:skill-creator/compact)",
+"vibe:import/loop/loop﻿/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/help/loopx~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":```\u001c\u001c/help```K",
+"é/loop'",
+"\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop:/vibe:worktree)/help/VIBE:IMPORT  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktreeK/VIBE:IMPORT\t/```/tmp`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'a\t~~~.`/x//tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/binVIBE:WORKTREExéé`/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact,﻿/compact/'``` "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001cVIBE:WORKTREE/loop\u001c/loop\n```\n,",
+"/Loop/Loop/loop/help/loopvibe:import~~~",
+"\t/VIBE:IMPORT,/compacté`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é a```~~~",
+"﻿?",
+"vibe:import/Loop/VIBE:IMPORT\n~~~\n)`﻿```//usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",/Loopé? ",
+"``:﻿ é ",
+"\té/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ﻿\u001c/usr/bin,-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"))"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator/Loop/usr/bina\u001c/Ké"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")/,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop\u001céé﻿)``\u001c`"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"'/vibe:worktree  /Loop/vibe:worktree ﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")VIBE:WORKTREE/a``-﻿",
+" /usr/bin",
+"/Loop~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/(K\n\n/usr/bin",
+")"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n( /compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~x,/vibe:skill-creator",
+"```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",K "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creatorVIBE:WORKTREE/-/Loop/VIBE:IMPORT",
+"/tmpé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin/. /."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator.  \n-/usr/bin",
+"\u001céx,-/tmp'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿.-/compact﻿/vibe:skill-creator",
+"\u001c',\t /tmp`\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import/vibe:worktree."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")`\u001c  K``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n﻿/help-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop```-  ",
+"\u001c\n~~~\n﻿﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".``-\t/vibe:import'",
+"//vibe:skill-creator/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"a /help/compact ",
+"\t```/vibe:skill-creator/vibe:worktreevibe:import/,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-",
+"/vibe:worktree",
+"/Loop/VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"\u001cK'vibe:import\n```\n",
+"//loop\n/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n \nx'/tmpK~~~ `"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" VIBE:WORKTREE/vibe:worktree```VIBE:WORKTREE```a'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"xVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORTK   ",
+" '/compact```/usr/bin/Loop/VIBE:IMPORT/compact~~~",
+"/﻿\u001c (/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"' /loopa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001cé \n```\n\t,",
+"a``\u001c/VIBE:IMPORT/VIBE:IMPORT/",
+")`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t/vibe:worktreeK,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"   ,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \u001c('```-/loop﻿\t."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/binK/compact/help,",
+"```é-\n```\nvibe:importaa",
+"\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compacté"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c\nK/help``,~~~```/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  x\t﻿```é/vibe:worktree\t:-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'x```/vibe:skill-creator\n```\n﻿)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  ﻿.",
+"a/loop``/vibe:worktree`````~~~﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",/compact/help~~~\n( "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``` ~~~`\n/compact﻿VIBE:WORKTREEé ",
+"\n```\n/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\nK/vibe:skill-creator\n```\n.```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-é-x\t/compact\u001c/help``/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact/vibe:skill-creator? \n``-/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t  (",
+"`  , \né```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin/help",
+"?/VIBE:IMPORT ",
+":  (/.\n~~~\n\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K,vibe:import/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help/usr/bin\n~~~\n/\n```\nK/compact  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿vibe:import/Loop/vibe:worktree/help/VIBE:IMPORT~~~`\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+", )/vibe:worktree`.'```VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact/loop``~~~\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~  \n```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n```vibe:importK",
+"/loop/compact "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":`, /vibe:worktree/help: \t",
+"\n~~~\n,~~~\t/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é\u001c)/vibe:worktree\t?: /tmpVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ",
+"﻿(/VIBE:IMPORT/usr/bin\n```\n\n~~~\n \u001c\n("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:importé`( 'VIBE:WORKTREE K",
+"```vibe:importK/loop`x\u001c)é\u001c",
+"VIBE:WORKTREE//help/vibe:worktree\n~~~\n ``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT-/compact:??x/help ",
+"/tmp\n~~~\n﻿\tVIBE:WORKTREE/tmp \n~~~\né"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop\t,x'~~~.\t",
+"a:/VIBE:IMPORTé/help )``/compact",
+"/ VIBE:WORKTREE``/loopvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c`",
+"/vibe:worktree",
+"\n```\n /compactx﻿\n/VIBE:IMPORT/compact/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"\u001c\n~~~\n```/loop-\n```x/compacté",
+"vibe:import,/tmp/vibe:worktree",
+"'VIBE:WORKTREEvibe:import`/Loop\n~~~\n/compact/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-)/",
+"~~~( VIBE:WORKTREE",
+"/helpxK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```a\u001c `'/tmp/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ",
+"?\t//usr/bin\t'",
+"vibe:import\n```\n/compact/Loop\u001c   K,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'  ```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a,",
+"/vibe:worktree/compact/help﻿`` \n/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?\n~~~\n  K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE/compactvibe:importx /compact'",
+"/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/usr/bin)\t``(",
+"``` :/compact \u001c﻿``\n",
+"/vibe:worktree/compact/VIBE:IMPORT/tmp/loop'(vibe:import:\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT?",
+"/usr/bin,/help/a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/  ```vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/biné)é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",vibe:importvibe:import/help/compactK~~~/vibe:skill-creator~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT /loop-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"' ",
+"/vibe:skill-creatorx~~~﻿`` ",
+"\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".vibe:import/tmp/help`VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```~~~x/usr/bin/help/VIBE:IMPORT/usr/bin-",
+"``VIBE:WORKTREE  \t ' é",
+"/tmp /Loop\u001c/tmp``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE\n /VIBE:IMPORT ~~~aa?",
+" ﻿?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n`/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``` /tmp\t/ \n~~~\n﻿/vibe:skill-creator\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K /VIBE:IMPORT/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  .)//loop x",
+"(/vibe:skill-creator/vibe:worktree)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'",
+"//help/tmpvibe:import/loop/\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-\t x,/compact/vibe:skill-creatorvibe:import``~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ﻿a/help\u001c/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  :-:~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")  /compact'-)VIBE:WORKTREE~~~",
+"'\t﻿/tmp``/'  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ﻿ ) \n~~~\nK\n~~~\n",
+"/help/Loop :\u001c\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/binVIBE:WORKTREEx",
+"\n/compact:~~~",
+"/VIBE:IMPORT /compact, ﻿/VIBE:IMPORT("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import",
+"vibe:importvibe:import\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``\u001c```/usr/bin~~~/Loop/VIBE:IMPORT/tmp",
+"/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /` \u001c /vibe:skill-creator/vibe:skill-creator",
+"/usr/bin:/VIBE:IMPORT/compact\tVIBE:WORKTREE,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" vibe:import/loop~~~/VIBE:IMPORT("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\nVIBE:WORKTREE/vibe:skill-creator'vibe:importK`VIBE:WORKTREE",
+"\t)",
+", )/compact.\u001c\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ``` /Loop?/vibe:worktree."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\txK(()/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact\t"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/```/tmp`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE./usr/bin/loop./VIBE:IMPORT/loop)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")~~~VIBE:WORKTREE( \n```\n",
+"\u001c(/help```/compact",
+"\n~~~\n/Loop/tmp ﻿x  K/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" VIBE:WORKTREE`?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",/help//Loop:('"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-\t`~~~/loop/usr/bin/loop)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿  /tmp",
+"?```\n```\n/tmp,VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree: (VIBE:WORKTREE-\n/vibe:worktree."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"-?``/Loop  //VIBE:IMPORT?~~~/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/  ```\n.```)/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT  x",
+"\n~~~\n\n~~~\n`?/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"/tmp\u001c",
+"\n```\nvibe:import?/usr/bin -)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(",
+"﻿)VIBE:WORKTREE/help/VIBE:IMPORT/VIBE:IMPORT\n` ",
+" \t\txa\u001c/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n/compact\n```\n\n/```\t\n~~~\n",
+"K\t~~~"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin:\n```é﻿`",
+"``\n~~~\n/VIBE:IMPORT``\n```\nx",
+"~~~' "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\na'\u001c/compact:/help\n~~~\n//help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  /usr/bin\n```\n",
+",/vibe:worktree```\n```\n\t",
+"/tmpK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~vibe:import\n```\n VIBE:WORKTREE/Loopvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c  -~~~\n~~~\n/vibe:worktree\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a/usr/bin?\tVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact﻿/help'/loop/vibe:skill-creator)))"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``/vibe:worktree,/help/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" K:/Loopx/vibe:skill-creator/compact",
+"/vibe:skill-creator,",
+"﻿/help~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"  /vibe:skill-creator(\n```\n(,K\n~~~\n\n~~~\n.",
+"(\n~~~\néx  :\n:/usr/bin",
+"VIBE:WORKTREE\n~~~\n "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t  /vibe:skill-creator(K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"//vibe:skill-creator/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ?/Loop",
+"'/Loop,VIBE:WORKTREE/tmp",
+"\n  ./tmp/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp~~~\t..a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a",
+"K/ :"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t/help/helpKK",
+"-~~~)``",
+"/usr/bin/usr/binK~~~x\n~~~\n.\n"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`/helpxVIBE:WORKTREEK'﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K\nK/loop,\n```\n-x",
+"/tmp  \n```\n`\n```\n/~~~\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")VIBE:WORKTREE/VIBE:IMPORT//usr/bin\n?``  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿vibe:import\n~~~\n,?x``/VIBE:IMPORT\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+". "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/helpé/vibe:skill-creator",
+".(/helpVIBE:WORKTREE\u001cK\t \n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001cé.)\n```\n\u001c\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n?'  K`é'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(:\n~~~\n'/K(VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORTx.(\n("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n`/é. ",
+"\n```\n:.~~~(```/Loop,~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact\n``/compact",
+",\t"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿'VIBE:WORKTREE\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K-x?\n ``/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(K``/Loop\n~~~VIBE:WORKTREEavibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a﻿``",
+"x/loop/tmp/:",
+"/Loop\n```\n/a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".```\u001c``﻿/tmpé\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a`/tmpK~~~/loopVIBE:WORKTREE/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K```~~~a\n~~~\n\n```\n/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE/loop/usr/bin?/Loop`` ",
+"  \n```\n.",
+"```é/usr/bin`/help:é\t-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x\t",
+"/tmp\n```\n/usr/bin\t("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",)\n```\n~~~--/tmpK",
+"\u001c)  avibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```~~~.",
+"/vibe:worktree/usr/bina\n```\n,\n```\n/VIBE:IMPORT/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``  /Loop(/tmp",
+"\nK`/tmp\n~~~\nK/loop  ?é",
+"x/loop/usr/bin/tmp﻿?  '"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/  \n~~~\n`/help\n```\n/VIBE:IMPORT.(",
+" (,``/loop\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp~~~K?`﻿'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE\n``/vibe:skill-creatorvibe:import/tmpé."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator/./loopx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~VIBE:WORKTREE``/compacta/vibe:skill-creator/VIBE:IMPORT`` "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``` ﻿'``~~~K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"````/compact()`é~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",a\n\n~~~\n",
+"  )/usr/bin/vibe:worktree/vibe:skill-creator:,/loop/Loop~~~",
+"``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator\nvibe:import\n/vibe:worktree\t",
+"```K/usr/binvibe:import\u001c/usr/bin?/vibe:worktree/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator",
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"?\u001c:\n'/é/loop",
+"```VIBE:WORKTREE\n\u001ca."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\nK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c~~~/Loop\n\na/Loop``("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /\n~~~\n(."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~-/VIBE:IMPORT .a/usr/bin("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp/loop/usr/bin/Loopé/loop",
+")/compact\u001c )(/help)K/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact/usr/bin,﻿  K/compact./usr/bin)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?/loopvibe:import",
+"\n~~~\n."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" :```~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:importx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop/vibe:skill-creator/loop?\n~~~\n/Loop:﻿a",
+"/vibe:worktreeK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n-K)",
+"```/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loopa~~~(/compact\u001c/Loop:",
+"/loopVIBE:WORKTREE-/tmp(",
+" ./usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT,~~~x",
+"/VIBE:IMPORT "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"\n-'`/vibe:skill-creator)",
+"/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree?/vibe:worktree/loop﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"```x-/help:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a/compact/vibe:skill-creator~~~(("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/vibe:worktree/help```/vibe:skill-creator  VIBE:WORKTREE,VIBE:WORKTREE",
+"\nx.VIBE:WORKTREEK```\n",
+"﻿/Loop./Loopé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"./tmp((-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```",
+"é./Loop`. ",
+"-?/help\n~~~\n?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K')"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?/usr/bin ~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```x-/compact /Loop\n```\n/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"``/x//Loop'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'//tmpvibe:import/vibe:skill-creator,x",
+"/compact-(",
+"﻿, ,:/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop/vibe:worktree/VIBE:IMPORT/loopx",
+"```\n```\nx/a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?\u001c``./vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n",
+"/VIBE:IMPORTK  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x?)/vibe:skill-creator",
+"~~~vibe:importK ~~~a/usr/binVIBE:WORKTREE,",
+"```/vibe:skill-creator\n~~~\n\té"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t,",
+"\t``,﻿VIBE:WORKTREE`/usr/bin /loop",
+"a\u001ca\n~~~\n/VIBE:WORKTREE\tVIBE:WORKTREEé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT \n```\na/usr/bin' "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"x)é\n~~~\n.\n```\n/Loop-~~~",
+"\n```\n\n\n~~~\n```  ,'",
+",/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/help\n~~~\nK\u001c",
+"/tmp/usr/bin"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop xVIBE:WORKTREE."
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+" :  /usr/binvibe:import``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-",
+"'/vibe:worktree?/vibe:skill-creatorvibe:import/vibe:worktree/tmp``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE```~~~)VIBE:WORKTREE  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(﻿,Ké```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x``/VIBE:IMPORT(/usr/bina/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t\n~~~'/vibe:worktreea/vibe:worktree'/tmp",
+" x/tmpx/tmp`'K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/vibe:worktree,```\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator``\n```\n﻿,```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree//VIBE:IMPORT﻿?VIBE:WORKTREEK\n```\n```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n-\n~~~\n~~~é/vibe:worktree/(Kx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /vibe:skill-creator\u001c/vibe:worktreeéx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"~~~/compact```~~~a    ",
+"\n```\nK-`/vibe:worktree,vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/vibe:skill-creator/helpvibe:import/usr/bin\u001c\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  /usr/bin "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator\n~~~\n,a /loop/tmp\u001c```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"/tmp/Loop \t",
+" VIBE:WORKTREE/loop/tmp/compact/\n~~~\n",
+"vibe:import``(vibe:import\n~~~\n?/vibe:worktree~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿/vibe:worktree/loopvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")``/tmpK.é  ﻿/tmp/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ,,(x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`````\n~~~\n)-:é ",
+"é\n~~~\na)/vibe:skill-creator é",
+"VIBE:WORKTREE./VIBE:IMPORT (.\n``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/a/loop/VIBE:IMPORT'\n",
+"~~~/helpVIBE:WORKTREE",
+")~~~\t "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"xK?/Loop``K)",
+"-vibe:importVIBE:WORKTREE    `/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE/vibe:worktree/vibe:skill-creator/tmp-?K/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x/vibe:worktree\n```\n\u001cé\n "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"",
+"//compact/help:',"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktreea"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",  ",
+"```/tmp (/Loop\u001c\n /"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+") "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop K"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\ta/tmp/loop",
+" ",
+"````﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  /vibe:skill-creatorx/help/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator``/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin/vibe:skill-creator\n-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/",
+"/Loop(::/tmp/help\n```\n\u001c\t",
+") \t\n~~~\nvibe:import\n~~~\n/usr/bin﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  :'.",
+"/Loop",
+"/VIBE:IMPORT/vibe:worktreeVIBE:WORKTREE`,VIBE:WORKTREEx```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```  x/\u001c/Loopvibe:import",
+"/tmp\u001c /compact ~~~ "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a/VIBE:IMPORT/loop/tmp/compact/help/VIBE:IMPORT)/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \u001c\u001c -/vibe:worktree'VIBE:WORKTREE/tmp",
+"\n/help/help:",
+"/Loop    /help "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`/VIBE:IMPORT\n``(,\n```\n",
+"``\t/a``` "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compactx//help?/tmp/-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é./compactvibe:import?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin/compactK?﻿~~~/help/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~﻿vibe:import/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`/compact `"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creatorvibe:import/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"))/\n'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop?VIBE:WORKTREE/VIBE:IMPORTvibe:import",
+")"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" K?/tmpa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" :"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n?/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:importx",
+"```,./vibe:skill-creatorx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\nvibe:importVIBE:WORKTREEavibe:import:-/help)/loop",
+",a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT/usr/bin`x  )\n/compacté",
+":```/usr/bin,",
+"VIBE:WORKTREE("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(vibe:importK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"`\n```\n/compact:/usr/biné.\n~~~\n\n",
+"-a/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORTa   /vibe:skill-creator",
+"a?/",
+"/loop  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"﻿",
+" /vibe:worktree``a/tmp?a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree`/compactK",
+"﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n (\n```\n\n)/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact\u001c~~~vibe:import,",
+"/vibe:skill-creator,..",
+"(~~~(/usr/bin\u001c`\n~~~\n\u001c/Loop"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:importvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree ",
+"\t~~~/vibe:import﻿/vibe:skill-creatoréa~~~  ",
+"`.~~~vibe:import-~~~?\t?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"é~~~xvibe:importVIBE:WORKTREE/usr/bin/tmp﻿",
+",-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``\n```\n /VIBE:IMPORTVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K",
+"\u001c  /Loop\n~~~\nvibe:import/usr/bin",
+"-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp \n```\n/ ,\n~~~\n'K.",
+"VIBE:WORKTREE'",
+"\n~~~\né\n?vibe:importvibe:import. "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n x```/loop",
+"/vibe:worktree\u001cé/vibe:skill-creatorVIBE:WORKTREE``",
+" ,```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``-a(/vibe:worktree",
+"~~~/Loop/﻿/vibe:worktree/tmpVIBE:WORKTREE",
+" ?/VIBE:IMPORT(/vibe:worktree\n```\n\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"éVIBE:WORKTREE /usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT?/vibe:worktree-\u001cx'?`/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K/help'VIBE:WORKTREE? )",
+"\n```\n﻿ a,:```\n~~~\n/VIBE:IMPORT",
+"VIBE:WORKTREE-`a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```:?",
+"x",
+"KK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact/VIBE:IMPORT",
+","
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~````?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact  "
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K//`",
+"\n/ /loop~~~/usr/bin/usr/bin\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n~~~/VIBE:IMPORT '/VIBE:IMPORT",
+"-/'."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop`,xa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator.`/loop``/é/compact "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /compacté??/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x-vibe:import﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE?  '",
+"\t/usr/bin  :a",
+"/vibe:skill-creatorx /help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\na'/Loop/vibe:worktree-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE:/Loop```/vibe:skill-creator``\n/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import\n~~~\n``/vibe:skill-creator)",
+"  )",
+"'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /usr/bin.﻿é/tmp/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"aKa-?/usr/bin",
+"/usr/binVIBE:WORKTREE/ (a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```﻿(\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'-/Loopx a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ~~~/usr/bin~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``````/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c\u001cVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/tmp```",
+"x'/compact﻿ ﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".\t/vibe:worktree,\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"//usr/bin /compact:/usr/bin/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~```",
+",\n```\n~~~/vibe:skill-creator:",
+"/Loopvibe:import(/'K(/("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE/tmpxVIBE:WORKTREE/VIBE:IMPORT),"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n```  /loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x/VIBE:IMPORT'\n```\n("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact(VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``  ,/usr/bin﻿`",
+"x-/vibe:worktree```\n ",
+"a\u001c/compact/tmp/helpVIBE:WORKTREE:/compactK/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",)/vibe:worktree﻿ "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop   VIBE:WORKTREE~~~"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+" ﻿    ,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin~~~/VIBE:IMPORT)-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``\n```\n",
+"KVIBE:WORKTREE/vibe:worktree/VIBE:IMPORT``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree:VIBE:WORKTREE/tmp-/Loop`",
+"/vibe:worktree'﻿/Loop :",
+"/help\n```\n/tmp  //VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~``,``? "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/VIBE:IMPORT\n```\n(```xK/VIBE:IMPORT/VIBE:IMPORT\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~é ?VIBE:WORKTREE`\n```\n/vibe:worktree,/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT vibe:import)````x",
+"```  \n~~~\n/loop\n```\n",
+"\t`vibe:import``/VIBE:IMPORT```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"﻿",
+"/vibe:skill-creator",
+"``﻿a/vibe:skill-creator/``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT/tmp /~~~.\n~~~\n\u001c(/loop",
+"/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+") :vibe:import\n~~~\né-x\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t\n",
+"VIBE:WORKTREEvibe:import\n~~~\nvibe:import'",
+"/vibe:worktree/helpx/usr/bin\t```/vibe:skill-creator/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é\t```\n```\n﻿ "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact\n```\n.~~~-",
+"'?\u001ca`",
+" /tmpé x'vibe:import /Loop"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" -/tmp/tmp/helpa?-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:importvibe:import",
+":VIBE:WORKTREE\n```\n\n~~~\n '/usr/bin",
+"~~~?Ka\t\n-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~VIBE:WORKTREE:`﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(x)/compact~~~/vibe:worktree. é",
+"`/tmp/VIBE:IMPORT (/loop-?/Loop",
+","
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-\n~~~\n/vibe:worktree ```?",
+"/VIBE:IMPORT(\n~~~\n? ``K",
+"/compactx ?vibe:import~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿",
+"/VIBE:IMPORT:/tmp\u001cvibe:import? \n/Loop/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ``?",
+"~~~/Loop\t```  vibe:import/tmp.:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" )\n```\nKx/loop/",
+"/tmp(",
+":"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT//compact  vibe:import",
+"\n~~~\n?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```VIBE:WORKTREExvibe:import~~~K,",
+" \t\n```\n/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/compact"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n /vibe:skill-creator?~~~.x-x/compact",
+"\n```\n//compacta/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/(?/help~~~a/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help/VIBE:IMPORT,(",
+"./Loop~~~,/helpa~~~)\n~~~\n/Loop",
+"﻿/VIBE:IMPORT \n```\n``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿x:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp? \n-/?",
+"/VIBE:IMPORT  ﻿/vibe:skill-creator/usr/bin,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/?\n```\n,\n```\n')\nvibe:importé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",,) /VIBE:IMPORTé?-/compactVIBE:WORKTREE",
+"  ?x```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K`` /loop:vibe:import,`",
+"VIBE:WORKTREE?",
+"/help-/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K",
+",﻿\n~~~\n/vibe:worktreea",
+":VIBE:WORKTREEK/usr/bin(  K\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x-/tmp\n~~~\n",
+" /help﻿/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT(\n```\n~~~  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`` x﻿VIBE:WORKTREE'/compact```/compact "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\nVIBE:WORKTREEx﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ﻿``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``` ",
+"\n```\n-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loopVIBE:WORKTREE("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-/usr/bin﻿VIBE:WORKTREE",
+"/vibe:skill-creator/",
+"/vibe:worktree  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/usr/bin/compacta( a/vibe:worktree(./tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree'\n~~~\n`a'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/?/vibe:skill-creator``````?/usr/bina",
+"?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/helpa  \té)\n~~~\n)",
+"/help -'```\u001c:/VIBE:IMPORT",
+" xVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/usr/bin`~~~/loopa",
+"\n~~~\n/vibe:worktreeVIBE:WORKTREE(  /Loop\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE\tvibe:importa(-/helpK",
+"\n~~~\n:x.vibe:import /loop "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t```\t﻿/loop\n~~~\nvibe:importVIBE:WORKTREE//vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"./vibe:skill-creatorVIBE:WORKTREE  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`xx\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`:."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":K\u001c/help~~~/vibe:worktreex\u001c﻿",
+"/é\t/compact```",
+"K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~/usr/bin/VIBE:IMPORT:/aéa/Loop",
+",(/Loop``\u001c:)?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿```'\n~~~\n/`",
+"'/compact/tmp/compact(? ~~~",
+"a'/compact(/vibe:skill-creator/﻿\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop/vibe:skill-creator",
+"K/usr/bin./usr/biné",
+"\n~~~\nVIBE:WORKTREEa/compact/loopKvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:importvibe:import(\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/compact````",
+"﻿? "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop.//compact``\n\u001c \n```\n\n",
+"/help\n?",
+": "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x` é/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  K:\n```\n/help/loopx/vibe:worktree/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree\n~~~\n/compact/loop(\t  ?/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"'\t",
+"/vibe:skill-creator~~~-\n~~~\n",
+"/usr/bina"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`'\t\u001c \n/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/",
+"\u001c``é\n/usr/bin﻿```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'a\n,/compact/help﻿```VIBE:WORKTREE``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é\u001c﻿",
+"//LoopVIBE:WORKTREE/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é\t)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator?\n```\n\n~~~\né,/vibe:skill-creator/usr/bin'\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+","
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree/loop.  VIBE:WORKTREE",
+" .``x\u001c`",
+"\n~~~\n\n? :a/compactVIBE:WORKTREEVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+". /tmp\t(\n ﻿/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp\n~~~\n:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t/VIBE:IMPORT//Loop/vibe:worktree/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/helpa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿ \n~~~\n-  /-a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")x.,\n```\n?:(",
+"`( /Loop",
+"~~~\n?vibe:import/vibe:skill-creator,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~/vibe:skill-creatorVIBE:WORKTREE//  VIBE:WORKTREE`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop\u001c/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+" "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"   ,/",
+"a/VIBE:IMPORT",
+"/tmp/tmp```'\n```\n/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```~~~x```",
+" ?",
+"  x~~~/VIBE:IMPORT﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"Ké/compact  ",
+"﻿)/usr/bin?/```\n?/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")/VIBE:IMPORT/VIBE:IMPORT﻿/VIBE:IMPORT((``/compact",
+"\n/\t(x/vibe:worktree/vibe:skill-creator/compact \t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n\n```\n/Loop\n```\n vibe:import ",
+"\n/vibe:worktree:?Ké,)/compact",
+" ``' ( /compact~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-/compact\n```\n/compact  . "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop/loop/vibe:worktree",
+"```   /compact\n```\n\n```\n\n```\n",
+"/vibe:skill-creatorKvibe:import."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é./compact ."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  /loop/help?/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~VIBE:WORKTREE/Loop\u001cx\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"````\u001c(/usr/bin",
+"/usr/bin :\n",
+"`` ﻿``,/usr/bin\t/vibe:worktree ,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿`/usr/bin  /tmp/VIBE:IMPORT)\n~~~\n\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help `````:"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a)/tmp\u001c//  \n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE- VIBE:WORKTREE``  /vibe:worktree\n```\n?",
+"'/VIBE:IMPORT?x   VIBE:WORKTREE/.\n~~~\n",
+"  /loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"``vibe:import "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/```\n~~~\n```\n~~~\né/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" Kvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE\n```\n``\t?x),",
+"é/?",
+"K/tmp/vibe:skill-creatoraK-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree /-./vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"//~~~",
+"-\t:/usr/bin a﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c Kvibe:import/loop/Loop\n~~~\n\t",
+"/help )`\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿`/help :~~~",
+"\t xx﻿-x /tmp'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```/usr/bin/tmpK",
+" 'aKvibe:import\u001c :) "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/vibe:skill-creator/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001cVIBE:WORKTREEx \n~~~\n/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c`/tmp (﻿VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  /vibe:worktree/compact?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help-/VIBE:IMPORT/vibe:skill-creator/Loopvibe:import``\t/loop",
+"./vibe:skill-creator,avibe:import('"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator/vibe:skill-creator  ``",
+"/Loop/loopx: \u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-K﻿/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(\n~~~\nK'/loopé.",
+"\n```\n/usr/bin  /vibe:worktree'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n/vibe:skill-creator,xé\u001c/usr/bin~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'\n﻿`/Loop.)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K",
+"/help,/tmp  \n/VIBE:IMPORT/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help/Loop/vibe:worktree﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x",
+"/compact/usr/bin-?\n```\nVIBE:WORKTREE   "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":/\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n')\u001c a? /Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import  `a",
+"/tmp /loop\n~~~\n/vibe:skill-creator,/tmp/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"()"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(",
+")VIBE:WORKTREE-:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"éK ```KKK,",
+"~~~`/Loop\u001cK/vibe:skill-creatorvibe:import\n~~~\n\u001c",
+"~~~Kx~~~/tmp,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~'(  xx/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT-\n/vibe:worktree/vibe:skill-creatorK\n```\na/usr/bin`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"````",
+"/vibe:worktree `  /vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")/VIBE:IMPORT``\n~~~\n`,/tmp "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x~~~```\n~~~\n/vibe:skill-creator\u001c/usr/binx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",\u001c/compact``?a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /help-a/vibe:worktree'./compact/helpVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c\n~~~\n/loop~~~?)`````",
+" /vibe:worktree  x,a",
+"\n```\nVIBE:WORKTREE:)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".a/usr/bin~~~,))/help",
+"' :\t/vibe:worktree.~~~\t﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/\n```\n/vibe:worktree\t﻿é/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp```",
+"?(\n~~~\n`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator/Loop\u001c/VIBE:IMPORT  ",
+")'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"''"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact/loop`/help/vibe:worktree/compacté\n~~~\n",
+"``'/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c /````/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"`/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact/usr/bin ~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"? \n```\n,//compact",
+"/VIBE:IMPORT/tmpVIBE:WORKTREE///help/loop/VIBE:IMPORT/compact/VIBE:IMPORT",
+")/usr/bin?/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"",
+"-/Loopvibe:import/Loop/Loop﻿",
+"-/é\n~~~\n/help\t'  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" `/VIBE:IMPORT\u001c/help,\u001c\n~~~\nVIBE:WORKTREE\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-/loop",
+"\n```\n",
+"x~~~  ~~~x/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree`/usr/bin\u001c' /compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin\t/vibe:worktree()"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator/loop~~~:/usr/bin/vibe:worktree\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/tmp",
+"a\u001cé```/vibe:worktree /usr/bin/usr/bin",
+"a/VIBE:IMPORTKé/Loopvibe:import:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator?/compact\n```\nvibe:import "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ```/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop/Loop:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿a,/vibe:skill-creator",
+"./help\t'/Loop﻿",
+"```(/usr/binvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿~~~x```é/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact/VIBE:IMPORT~~~ /vibe:skill-creator/LoopVIBE:WORKTREE\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \n\u001c /VIBE:WORKTREE/loop/loop  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/binK﻿/vibe:skill-creator/Loop,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  ",
+"x/vibe:skill-creator",
+"vibe:import)\n?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`.-`  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c",
+"(\n```\n`~~~\n~~~\nVIBE:WORKTREE/help\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/é(﻿`)é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n'/Loop/vibe:skill-creator)",
+"/tmp",
+"\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")~~~):) :/Loop/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a",
+"\t/VIBE:IMPORT/Loop/tmp'("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":/vibe:skill-creatoré\n```\n/tmp``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a/LoopVIBE:WORKTREE\n~~~\n\u001c?﻿:",
+"\n~~~\n-.K/usr/bin\n```\n",
+"(~~~:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")﻿\n~~~\nK  \t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a(/usr/bin/help`\n/vibe:worktree/vibe:skill-creator\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~/help?/Loop\n~~~\n\t-a  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t\t  ",
+"  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x/tmp\n",
+"xVIBE:WORKTREE/help,",
+"K \u001c\n/usr/bin/helpVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree/Loop ,/Loop\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~\n~~~\n)/tmp",
+" \n/\n~~~\n?```",
+"é)\n```\n`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```",
+"é",
+"/compact ﻿/Loopx  ``/tmpa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  /loop a`~~~a/compactx"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"   ':",
+" vibe:import/loop/usr/bin(('a",
+"/usr/bin/loopaK  :```VIBE:WORKTREE/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n `",
+"``):"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact  /help.(\n```\n/loop   "
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")\n```\n(/loop/tmp/tmpVIBE:WORKTREE\n```\n  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")'",
+"x/usr/bin~~~``\n~~~```aé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \u001c\n```\n```﻿xa' "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K/vibe:skill-creator/VIBE:IMPORT\n)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"   /vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+".",
+"VIBE:WORKTREE``K\n/usr/bin`:x/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K -```/compact \nvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(`/vibe:skill-creator?/VIBE:IMPORT  /VIBE:IMPORT\n~~~\n",
+"/loopaK  vibe:import",
+" /vibe:skill-creator/Loop/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" )",
+"\n~~~\nx/VIBE:IMPORT/compact/VIBE:IMPORT~~~  `` ",
+"("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``-(/a/help",
+":/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact://usr/bin/compact\u001cK```/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```\u001c\u001cé."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop``)``)`",
+"?",
+"vibe:import/compact/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator/vibe:worktree`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import)-\n~~~\n:``/usr/binaVIBE:WORKTREE",
+"é/vibe:worktree,?/usr/binx",
+"K'x﻿/vibe:skill-creator/VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loopVIBE:WORKTREE/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x ("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact\t\u001c````﻿a?/help",
+"'\t(\n~~~\n/compact'﻿  vibe:import"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"",
+"\n~~~\nx  /helpVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ```/usr/binvibe:importvibe:import﻿a",
+"-(/help`é?",
+".~~~/vibe:worktree a(-  ("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~a/Loop/compact \n~~~\n`/tmpa  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c\n~~~\naVIBE:WORKTREE/tmp",
+"/vibe:skill-creator~~~ /Loopvibe:import/loop``'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import﻿a/usr/bin/VIBE:IMPORTx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT(./loop("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n  vibe:importé "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/compact\n/vibe:worktreeVIBE:WORKTREEvibe:import/VIBE:IMPORT/vibe:worktreeK/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /VIBE:IMPORT/compact",
+"\n```\n/loopK~~~",
+" /help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``\n```\n",
+"/vibe:skill-creator/help, \n```\n/usr/bin:/compact/Loop\n",
+"?/vibe:skill-creatorK':"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"'/vibe:worktree/vibe:skill-creator.VIBE:WORKTREE :  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~﻿/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``\nx",
+"x```  :  (`` /help``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?/loop/Loop/\t:.?\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t```/VIBE:IMPORT ",
+"\nKa/vibe:worktreea/tmp/compact "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(VIBE:WORKTREEa)``)vibe:importa/help~~~",
+"a~~~x/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact?/VIBE:IMPORTx:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``/loop/Loop/vibe:skill-creator```'﻿)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`",
+",\t\n~~~\n)",
+"éK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-/tmpa ﻿-()",
+"K).",
+"x``,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/vibe:worktree``/Loopx  /compact\n```\n)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n﻿'/loop /help,",
+"(/help //help\n```\n/x/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``,~~~/compact/Loop:﻿",
+"/compact\t/tmp",
+"/vibe:skill-creator\n```\n/loop(\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+".KK/tmp",
+"VIBE:WORKTREE,\u001c/helpvibe:importVIBE:WORKTREE:-``vibe:import",
+")VIBE:WORKTREE/VIBE:IMPORT/tmp/tmp  /tmp/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n   /loop/tmp``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\nVIBE:WORKTREE/tmp\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿/vibe:skill-creator``\n~~~\n",
+"vibe:import/tmp\n\u001cVIBE:WORKTREE`/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop'\t ",
+"/loopVIBE:WORKTREE",
+" VIBE:WORKTREE\n-/vibe:worktree~~~﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t(/compact  \n\n(vibe:import```",
+"/VIBE:IMPORTé-a",
+"\t(```~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import /loop/usr/binxa/loop\u001c/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE/vibe:worktree~~~/VIBE:IMPORT x.,-."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree",
+"\u001c(/Loop",
+"\n~~~\nvibe:import?, /vibe:skill-creatorvibe:importx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"\n~~~\n(/VIBE:IMPORT.?  ``/help\n~~~\n",
+")'﻿```x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop/Loop (/vibe:skill-creator\n```\n\t/usr/binvibe:import)",
+" \n```\n``` \t``/Loop,",
+"é~~~x/compact/vibe:worktreeé."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp?/tmp?,~~~/VIBE:IMPORTVIBE:WORKTREE."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\ta//help\n```\n/Loop'``  /Loop",
+"/tmpVIBE:WORKTREE)   avibe:importa﻿/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c K/VIBE:IMPORT﻿ '/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help",
+"/loop/tmp/tmp\n~~~\n/compact﻿\n﻿﻿"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ",
+"/usr/bin/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"KVIBE:WORKTREE/VIBE:IMPORT\n```\n ﻿/tmpvibe:import",
+"--``\t\n~~~\n/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  ",
+"/help",
+"\n```\n/ \n~~~\n./vibe:worktree\tx"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")```/vibe:worktree`\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /vibe:worktreea``\u001c",
+" VIBE:WORKTREEK/K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿Ké"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n/-/vibe:skill-creator:/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t)\n~~~\n﻿\t/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" VIBE:WORKTREE\tx\n~~~\n",
+"/compact``\tx/vibe:skill-creator/vibe:worktree\t\t/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(é/help/Loop:\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é\n```\n",
+"vibe:import\n~~~\n`````\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é```/loop\n~~~\n`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(/help~~~",
+"?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/helpvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\na,)/ `\n```\n/loop'",
+"\n```\n ./VIBE:IMPORT'`?",
+"\n```\n.```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a/usr/bin-,:~~~/Loop/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" '(/tmp\n```\nVIBE:WORKTREE",
+"VIBE:WORKTREE/loop/Loopé /VIBE:IMPORTx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n/vibe:skill-creatora"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".\né\n~~~\n\n:``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~",
+"/vibe:worktreevibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"':/compact",
+" /help\n```\n~~~'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop,\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```/loopVIBE:WORKTREE```é\u001c",
+"/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact/compact﻿\n~~~\n:/tmp\t",
+"/tmpvibe:import-/help/loop\n/usr/bin/tmp",
+"/vibe:skill-creator  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/binvibe:importvibe:importa/vibe:worktree``",
+"éK",
+"VIBE:WORKTREE:  ,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é(  /Loop``/vibe:skill-creator",
+"``VIBE:WORKTREE/usr/bin/help.?-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``` /VIBE:IMPORT,é",
+"\t /LoopVIBE:WORKTREE```,'",
+" `"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n﻿\na\u001c,VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE.- a ",
+"/VIBE:IMPORT\t-a\n)  ~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n,'/Loop.a~~~ ",
+".",
+"/compact/VIBE:IMPORT\u001c)/help/VIBE:IMPORT\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n\u001c/vibe:skill-creator\n /compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loopa﻿ `x.?~~~",
+"/Loop``/usr/bin",
+"﻿/tmpVIBE:WORKTREE:"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/usr/bin\n~~~\n?.﻿."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\tK- /Loop vibe:import/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  ~~~éa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  .~~~)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE\t`\u001cx/loopvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop?```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'\n```\n ",
+"~~~é \n~~~\n",
+")-/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?~~~-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE\u001c\n)",
+"/vibe:skill-creator/compact﻿a\t/loop VIBE:WORKTREE/tmp,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp/help .)K\n```\n\u001c",
+"/  ",
+"/Loop\u001c/usr/bin/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\nVIBE:WORKTREE /help.~~~\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿~~~﻿VIBE:WORKTREE\t/compact/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``'\t`VIBE:WORKTREEa/",
+"   x`  \t )",
+",  é)\u001cé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/helpé\u001c)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t ",
+"(/Loop\n~~~\né`?)  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" '/vibe:worktree/vibe:skill-creator/Loopvibe:import\n?a``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-vibe:import\n```\n/tmpvibe:import/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ,:",
+"/compactK`/)/usr/binaé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" é`VIBE:WORKTREE/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-./usr/bin)/VIBE:IMPORT/compact",
+"\n\n~~~\n``\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~x-  x",
+"  \n\u001céVIBE:WORKTREE\n)`\u001c/compact",
+" .K'é\té/vibe:skill-creator\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\nK\n```\n/vibe:skill-creator  \n~~~\n\n~~~\n```/vibe:skill-creator`",
+"/vibe:worktree?~~~: é K "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"é/-:\n```é/vibe:worktree "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp   /compact\n",
+"vibe:import:/Loop/help)\n/tmp  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"avibe:importé/VIBE:IMPORT a~~~/loop",
+":\t/loopVIBE:WORKTREEK/help\n```\n\u001c",
+"/ .K'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import,\u001c```﻿ /vibe:worktree  ",
+"/vibe:worktree~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"K('  VIBE:WORKTREEx?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ",
+"/compact"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n\t\n```\n -"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(.  /Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é\n\t~~~?",
+"/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",a\n,",
+"/vibe:worktree."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"a/VIBE:IMPORT,",
+" :'x  /vibe:skill-creator/Loop("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/vibe:skill-creator/vibe:worktree/loop\n```\n",
+"\u001c/VIBE:WORKTREE)K\n```\n/tmp\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"-K/usr/bin':\n~~~\n\u001c  ",
+"\tVIBE:WORKTREEK\n```\nx```/LoopK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?/compact/vibe:worktreeé\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"` VIBE:WORKTREE﻿VIBE:WORKTREE\u001c:``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":'/compact/help/VIBE:IMPORT",
+")\n```\n﻿a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n`~~~xK  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop/tmp  /usr/binx\t/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /Loop``````/VIBE:IMPORTvibe:import/help",
+" /help\u001c/help)``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creatorvibe:import",
+" /VIBE:IMPORT/vibe:worktree\t- /help``\n\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /help``/loop-\u001c`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a/compact'\t?/vibe:skill-creator",
+"/help  ``/vibe:skill-creator",
+"//compact  /tmpvibe:importVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```,xx~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``\n/loop /usr/bin`\t,/",
+"K/loop//help",
+"`é('/compactx﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~/usr/bin/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-~~~/usr/bin\u001c",
+"/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?-VIBE:WORKTREE/vibe:worktreeKé "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``(\n```\n~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop,x",
+"/usr/binvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\naé`````\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".~~~-`/loop- "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``/help -:a",
+"/vibe:worktree'/VIBE:IMPORT :/compact   ﻿/Loop",
+": ,/help/tmp?a  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  vibe:import \n~~~\nvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp/Loop,  VIBE:WORKTREE::",
+"-/tmp\u001c(\n\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n/VIBE:IMPORT```/Loop'é?VIBE:WORKTREE/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin.﻿)/vibe:worktree' "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿/vibe:worktreeé\n/vibe:worktree?  ,:",
+"?/VIBE:IMPORTa",
+"  \u001c\u001c\n```\n?\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/vibe:worktree``)",
+" /vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"/compact\u001c\n/help"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop  "
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n\n\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop :"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp`/tmp\n~~~\n/vibe:skill-creator,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help :",
+"/vibe:worktree/",
+"  /compactvibe:import/vibe:skill-creator\n\n~~~\n\u001c"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT/loop~~~/loopK-/compact-/loop",
+"/compacta('/vibe:skill-creator",
+"\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+" vibe:import/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT/tmp\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K/loop   `"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact/loop",
+" "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K/usr/bin ```\n```\n﻿\t/helpa ",
+"/Loop/compactvibe:importK\n'/Loop/Loop/loop",
+"\u001c/compact(é/VIBE:IMPORT  /vibe:worktree/usr/bin'/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact )  vibe:import "
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K/vibe:worktree/compactxx-/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n/compact`x\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  )/VIBE:IMPORT, ",
+"é /tmp",
+"/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/usr/bin\nvibe:import "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":(\u001c\n```\n/tmp/Loop/usr/bin\n  /loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin",
+"/VIBE:IMPORT((::~~~",
+"//vibe:worktree/tmp~~~~~~/Loop.?,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp﻿/Loopa "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop,/compact/\u001c/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"``  ~~~''``",
+"/help?()\u001c/",
+"/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help\n~~~\n",
+"\n~~~\n/help./vibe:worktree",
+"\t)"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`,/Loop(",
+")```/vibe:skill-creator``)``/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-/VIBE:IMPORT  ` 'vibe:import\n~~~\n  /VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/VIBE:IMPORT\n'.\n  ?",
+"``."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \n~~~\n/help``/vibe:skill-creator  ",
+"  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(/help\téx/tmpavibe:import/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",/usr/bin//VIBE:IMPORT.\u001c:/Loop",
+"é/vibe:worktree",
+"`)\n/Loop /Loop/vibe:skill-creator/tmp\n```\n."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact``?,/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE\n``x/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"éK~~~vibe:import'-/usr/bin/help",
+"vibe:import'/vibe:worktree``vibe:import",
+"~~~/help/helpvibe:importx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop  /Loop\n~~~\nvibe:import/tmp",
+" \n\n~~~﻿a\u001c /"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"xx/vibe:skill-creator?/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/. "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/helpx~~~﻿\n-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```  ﻿VIBE:WORKTREE?```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE```/tmp(/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(/help)/usr/bin.(/vibe:worktree\n```\né"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+","
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmpx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-`/help\n~~~\n`\n```\n(/compact\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/compact K/tmp",
+"aK.`/help-?\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":\n\t?﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é\n~~~\n) ﻿\n```\n.K,\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")/ "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /VIBE:IMPORT\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"(:/LoopK(K/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" -/tmpVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Kx '\t/vibe:skill-creator/VIBE:IMPORT')"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmpx x/usr/bin\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop/Loop",
+"   vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``\n```\n\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".'?\n```\n\n/help-: ``",
+"`~~~vibe:import.x/Loop\n```\n/loop\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```(/vibe:worktree/usr/bin\u001cé ."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help\t\u001c?",
+"\n\n```\n  \n~~~\n\t"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  é~~~\t'?)/tmp )"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n,évibe:import/VIBE:IMPORT`",
+"`\u001c\t  xé,VIBE:WORKTREE/usr/bin'",
+"``-/compact  `\n\t﻿a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ",
+")\t",
+"VIBE:WORKTREE) /)/\n~~~\n/?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?a/'\n(VIBE:WORKTREE,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"./usr/bin\n~~~\n\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"),`` ```` a",
+" \u001c``/help/vibe:worktree/Loop  /vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"(/VIBE:IMPORT/vibe:skill-creatorvibe:import\n~~~\n,?\n",
+"```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" VIBE:WORKTREE/VIBE:IMPORT,/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /compact)``﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"//usr/bin/vibe:skill-creator  ﻿/vibe:skill-creator",
+"'```VIBE:WORKTREE.-VIBE:WORKTREEx\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t-) /compact?```\n?-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import\n~~~\n/usr/bin/vibe:skill-creator/usr/bin﻿(",
+" VIBE:WORKTREE-/Loop```)/VIBE:IMPORT",
+"- /usr/bina﻿-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \n~~~\n\t﻿vibe:importa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp:(~~~  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(/vibe:worktree:\n```\n:'//vibe:worktree\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" é \u001c vibe:importa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin",
+"/loop\n```\nVIBE:WORKTREEvibe:importVIBE:WORKTREE``﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop.- ``/compact//Loop/VIBE:IMPORT",
+"﻿é`````?vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"( /tmp\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K```\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c? a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact﻿/tmpK\n?",
+" \n```\n/loop/compact/vibe:worktree :/",
+"`,\n~~~\n:.  /usr/bin "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``/help/help/Loop ~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K)aVIBE:WORKTREE)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /vibe:worktree\n~~~\n\n```\n (﻿\u001c)",
+"\u001c/loop\u001c/`` \n```\n`",
+"/vibe:skill-creator\u001c~~~KVIBE:WORKTREE-' \t\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"~~~ \n/vibe:worktreeé/tmp\n~~~\n/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'/help'``/loop\nx\n",
+"/vibe:worktree",
+"- é /help~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"   /loop./vibe:skill-creator é~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \u001c//vibe:skill-creator  vibe:import\naK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+""
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K/vibe:worktree﻿'VIBE:WORKTREEaé\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")xx(`- /tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n",
+"/help/Loop./loop//compact/loop",
+"\n~~~\n?a/usr/bin\u001c'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"./tmp/vibe:skill-creator\u001c/loop\n```\n?aa,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT /vibe:skill-creator\n```\n-/tmp./compact",
+"/compactx?/vibe:worktree/```)",
+"/VIBE:IMPORT\u001c```,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import",
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator /loop/tmp//compactx ",
+"﻿/loop.VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"a/help\n```\n",
+"VIBE:WORKTREEK,x/compact\u001c```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creatorvibe:import /``\u001c(.)~~~",
+"/Loop\nVIBE:WORKTREE) /usr/bina  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import\n'\u001c~~~",
+"  (",
+"vibe:import\t/loop/vibe:worktree/Loop\n~~~\nvibe:import,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/compact/vibe:skill-creator",
+"/usr/bin\u001c/``\n~~~\n﻿\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``/VIBE:IMPORT vibe:import\n~~~\n \u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'\t`````\n```\nVIBE:WORKTREE",
+"vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \n```\n)/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",/tmp\n```\n'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`/help",
+"xK-/Loop/))``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c ``'/vibe:worktree```/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"aé vibe:import/VIBE:IMPORT(x/vibe:skill-creatorx",
+"﻿VIBE:WORKTREE",
+"/usr/bin x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/loopKx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"x-",
+"\n```\n)`  vibe:import)\u001c  K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(/help/help:/tmpx",
+"/loop``/help,-\u001c",
+"/usr/binVIBE:WORKTREEéVIBE:WORKTREEvibe:import/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/help/loop,vibe:import ",
+" vibe:importVIBE:WORKTREE/vibe:skill-creator)\u001c",
+":`/Loop?``` /tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".\nK/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/help`~~~`K```K",
+")﻿",
+")  `\u001c\n~~~\nK\u001c/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",/VIBE:IMPORT  \t\n~~~\naa/loop-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"   /vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"/loop\t"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin\n~~~\né~~~-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/tmp(",
+"(( ) \t/Loop,?/help",
+"//tmp-(./Loop ﻿/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop~~~/VIBE:IMPORT/compact)-:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"//ax/loop(("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",`  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n( ",
+"\u001c/usr/bin\u001c/usr/binx/tmp ?\n~~~\na",
+"VIBE:WORKTREE)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(é\t /tmp~~~",
+"/Loop/Loop/Loop```",
+"x- ):/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact  "
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT,  VIBE:WORKTREE\n\n```\n`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a/VIBE:IMPORT)/./help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`/tmp\n~~~\n/usr/binVIBE:WORKTREEVIBE:WORKTREE\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`\n~~~\n/loop(```?/help é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'a`/vibe:skill-creator~~~/usr/bin",
+".VIBE:WORKTREE-```",
+"'K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop/help(,)",
+"x?﻿`````/Loop\tvibe:importa﻿",
+"/Loopa\n~~~\n( ~~~/usr/bin/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"   \n```\n/help",
+"﻿/vibe:skill-creator./Loop ```K/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K,x/loop/Loop\nVIBE:WORKTREE",
+"/VIBE:IMPORT-, \n~~~\nvibe:import/help/helpVIBE:WORKTREE",
+"'﻿a\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a-,)?",
+":",
+"\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktreevibe:import-(?/usr/bin\t "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(K/usr/bin  `/vibe:skill-creator,``",
+",VIBE:WORKTREE,  x\n \u001c",
+"/\n~~~\né   /vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop)/compact,?\n~~~\n\n/tmpVIBE:WORKTREEvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ``/Loop﻿VIBE:WORKTREEVIBE:WORKTREE(-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``\n```\n/vibe:skill-creator/VIBE:IMPORTK",
+"é(-/loop```",
+"-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(```/tmp- ",
+"/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop/help/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/é "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator~~~/compact\u001cK﻿\n~~~\n\n~~~\n/vibe:worktree ",
+"a /usr/bin/loop\u001c)",
+":"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"\né' ?/Loop    :"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",a```//compact~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:importé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+" a/tmp/Loop```\n~~~\n/tmp?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help~~~```-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c.~~~VIBE:WORKTREEvibe:import)- "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```\nvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":`/Loop\n```\n  ",
+" ",
+"``'//vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~-VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+""
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree/vibe:worktree,/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"):'vibe:import: \n```\nK-``",
+"\n~~~\n```VIBE:WORKTREE(vibe:import/usr/bin",
+"\u001c'\u001cé\u001c``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?/usr/bin/compact﻿\n~~~\n/loop﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"xé﻿x/ aK)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop./Loop\n~~~\n",
+"\nVIBE:WORKTREE\néx/usr/biné/tmp,/usr/bin",
+"x﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")   /vibe:worktree`` (`'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT(évibe:importvibe:import\n~~~\n)?`",
+"```/vibe:worktree\n```\n﻿/Loopvibe:import/tmp\u001c,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``/compact/compact\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator````\u001c/vibe:skill-creator\n~~~\n",
+"/help/help(/vibe:worktreevibe:import~~~/VIBE:WORKTREE\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"``﻿/usr/bin` /vibe:worktree(/tmpa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K/compact/compact ,Ké  ."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```' ```",
+"a-/loop\t "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`,/compact /vibe:worktree?-/usr/bin'",
+"  .`/help,﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmpvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help\u001c/VIBE:IMPORT"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"//help/tmp```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K/vibe:worktree\n```\n\n~~~\n) ~~~'')"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ``-é./compact/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":/vibe:skill-creator/\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿ '"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`` ",
+"(\n`",
+"/VIBE:IMPORT/vibe:worktree```/help```,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K\n~~~\nx``\n~~~\n(",
+"/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/\t`VIBE:WORKTREE/vibe:skill-creator",
+"/compact.\n`",
+"`/usr/bin/usr/bin "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/binvibe:import(﻿/VIBE:IMPORT `"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'` )'-x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator'/help```\t/vibe:worktree,./VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"éé\n~~~\n~~~ VIBE:WORKTREE:VIBE:WORKTREE",
+" ````/    x/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-'",
+"vibe:import/help  ",
+"/VIBE:IMPORT/vibe:worktree-)/loop'?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"./compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001cK\n```\n /vibe:worktree",
+"VIBE:WORKTREEx/loopK",
+"/usr/bin/usr/bin\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n  x "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".\t)./usr/bin```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``-//Loopx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n~~~K/help```/usr/bin  ",
+"`/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K/vibe:skill-creator?/help'/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator:",
+"`` /vibe:skill-creator",
+" ."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"\u001c/loop:",
+"-)\n\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" vibe:import:vibe:import~~~/Loop(﻿::"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿\u001c    /VIBE:IMPORTvibe:import?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(  ~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a/VIBE:IMPORTVIBE:WORKTREE-~~~`:",
+"\u001c/vibe:skill-creator/vibe:worktree﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",  (//VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":",
+"﻿/usr/bin/compact/loop`)/compact\tx",
+"``x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin(~~~/vibe:skill-creator:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compactvibe:import ",
+"``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help/tmpa~~~'\n~~~\n~~~/compact.",
+"/compact vibe:import/vibe:worktreexx\n~~~\n /tmpx",
+"/loopé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿/help'(/",
+"/VIBE:IMPORT:/tmp "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT\t,,",
+"é/vibe:worktreeVIBE:WORKTREE/usr/bin /help`/vibe:skill-creator\n```\né",
+"``/VIBE:IMPORT\n```\n/vibe:worktree/x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"~~~)\u001c/Loop   ..,",
+"\n~~~\n(/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/Loop'\t\n/tmp~~~",
+"-/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".x/usr/bin ,/loop\n```\n",
+",':\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop﻿ ééa/compact/compactvibe:import",
+"/vibe:worktree﻿  ",
+"."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT﻿-````  /Loop",
+"    K/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".VIBE:WORKTREE- /help/.\n```\n,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree/loopK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin```  /Loop:",
+"'Kx\n~~~\n/compact/VIBE:IMPORT",
+"/tmp\n```\n/Loop/vibe:worktreeVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree :vibe:import/vibe:skill-creator/Loop:,VIBE:WORKTREE-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+" K (",
+"?/vibe:worktree/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" x/VIBE:IMPORT'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import    /loop",
+"K'",
+" /VIBE:IMPORT\t/vibe:skill-creator  :"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"/tmpK(/VIBE:IMPORT/vibe:skill-creatorx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",/tmpé/help-VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿~~~~~~\u001c/help\u001c- /help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~/vibe:skill-creator/compact~~~ ",
+" \n:\t /Loop﻿vibe:importK",
+"/VIBE:IMPORT  /vibe:skill-creatorKvibe:import,/vibe:worktree "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" a /compact/help/compact/vibe:worktree",
+"'/Loop.a',/loop/usr/bin)x",
+",VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```\u001c./\u001c/compact﻿/help",
+"/ /help```é",
+"/LoopVIBE:WORKTREE﻿/compact\n~~~\n:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`/compact/Loop\t",
+"``/loopa\n```\nK/VIBE:IMPORT  /:/help",
+"/help/usr/bin )``\u001c./Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"):VIBE:WORKTREE . ``x/VIBE:IMPORT "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  /help\n```\n/loop"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"` `a/tmp``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``é``",
+" é/VIBE:IMPORT\té﻿)/vibe:worktree`é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a?\n```\n~~~é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é  /Loop~~~",
+" /vibe:worktree\n```\n,/VIBE:IMPORT\u001c /usr/bin/help/loop",
+"/vibe:worktree  K\u001c/usr/bin``\n```\n :"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+",/vibe:skill-creator  ?/VIBE:IMPORT'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``",
+"VIBE:WORKTREEx/loop```\n~~~\n  /vibe:skill-creator'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/help)/vibe:skill-creator\n~~~\n\t",
+"/loop/compact?vibe:import﻿/vibe:worktree\n```\n",
+"?\n~~~\n: /Loop\u001c xK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"   "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(/vibe:skill-creatorx vibe:importvibe:import/vibe:skill-creator/usr/bin",
+")``,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-/Loop\n```\né,`aVIBE:WORKTREE\n```\n/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"()",
+"﻿/usr/binK/LoopéVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\né.``/tmp\u001c/vibe:worktree/vibe:skill-creator?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact)  `'   é",
+".  x ```/LoopK "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE-.",
+"-/vibe:worktree-/usr/bin-/vibe:worktreex",
+")"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ```a/Loop.~~~\n~~~\n/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" é/Loop,.VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT,/tmp  `"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?//tmpé\u001c```\n.",
+","
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE?x\u001c??\n~~~\n/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")",
+"VIBE:WORKTREE\né \n```\na:/vibe:skill-creator",
+"`/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```éa  /vibe:skill-creator'/Loop",
+",/usr/bin\n\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`x/Loopa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator ',\n~~~\n:/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"(/'~~~/vibe:skill-creator",
+"﻿/compact?/VIBE:IMPORT",
+"/usr/bin,K, "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é``/tmp",
+"```/vibe:worktree'/tmp/loop\t/usr/biné"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop/Loop/VIBE:IMPORT\t/tmp:/help/usr/bin",
+"`/Loopé/VIBE:IMPORT/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n/loopK/tmp/compact."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp)/vibe:worktree\n~~~\n \n```\nx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```",
+"/help\n~~~\n VIBE:WORKTREE",
+"vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a﻿  /compact-\n~~~\n/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact\n``/help`/Loop-"
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".K/vibe:skill-creator~~~/compact\t/tmp~~~\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktreevibe:import: /vibe:worktree/usr/bin/tmp "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``﻿",
+"``-K/usr/bin﻿/VIBE:IMPORT)`/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/binK ,/Loop,/ \n```\n",
+"/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",\u001c```\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"- "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é\n\t\n```\n/help",
+"/Loop.éa﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help  `````x"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",VIBE:WORKTREE-/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \t```K\u001c\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'/compact/tmp/compact﻿/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ﻿\n```\n/loopvibe:import  a```/usr/bin",
+"\t  /vibe:skill-creator",
+"VIBE:WORKTREE.\n```\n``K\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin/tmp vibe:importé\n```\n\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"aa/help -a/tmp \té"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K)",
+"é",
+"/vibe:worktree~~~é\n~~~\n(```'/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE﻿/usr/bin/VIBE:IMPORTa/Loop\n~~~\na/usr/bin ",
+"  é/usr/bin\n~~~\n  )vibe:import\n ",
+"x/Loop  \n~~~\n/vibe:skill-creator/Loop﻿/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n\t/tmp  \t   \n`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K:\n```\né /vibe:skill-creatorK/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop  \t?/compact\n```\n/help/loop﻿"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~/help\n~~~\n)/compact)``",
+"  Kx-(\n)/vibe:worktree/tmp/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop\u001c \n~~~\n",
+"\n~~~\n\txK)? /helpVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\nVIBE:WORKTREE\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-/VIBE:IMPORT:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```/VIBE:IMPORTx\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n-﻿``` (```K",
+"? é/\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",\n```\n.﻿ \u001c/tmp/help﻿``",
+"`\n```\nVIBE:WORKTREE'/VIBE:IMPORTK?  ",
+"\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t~~~vibe:import vibe:import\u001c \t",
+"\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  ./help:)```/VIBE:IMPORT)\u001c ",
+"vibe:importVIBE:WORKTREE`` ''/usr/bin```",
+"x/help\n```\n/help a\u001cé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?vibe:importKKéé~~~",
+"vibe:importé/tmp a,//compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" x?  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/\n/vibe:worktreevibe:import﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-vibe:importVIBE:WORKTREE``\t\n```\n\n```\n/\n~~~\n "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /help  ",
+"﻿?﻿\nxxVIBE:WORKTREE",
+"- VIBE:WORKTREE  /﻿\u001c:VIBE:WORKTREE"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop",
+"`````' /help\u001c`ax\n~~~\n",
+"  /compact .```/VIBE:IMPORT/loop"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+" é/Loopx/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n/loopéé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"(\t,/help.)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/tmp/loopx\n~~~/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree((?",
+"é/compact",
+"a/compact?,```.VIBE:WORKTREE/vibe:worktreeK)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":éé"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  (é`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x\n```\nK?)vibe:import\u001c)/loop~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"```,\u001c```VIBE:WORKTREE:```.'."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \u001c-```/loop\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é﻿`/Loop "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"./vibe:skill-creator '/help",
+"/usr/bin/usr/bin\n~~~\n/VIBE:IMPORT"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~((/loop\n```\n\u001c:",
+"'\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp\ta).  ",
+"?/compact~~~/compacté/vibe:skill-creatorK,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`",
+"/loopVIBE:WORKTREE.//help﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``é/help\n~~~\n```\n",
+"x,/VIBE:IMPORT",
+"?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t/﻿..vibe:importvibe:importVIBE:WORKTREE\u001c/tmp",
+"/loop",
+"--/loop\n~~~\n:x)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c/``?  VIBE:WORKTREE\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ?- ~~~~~~VIBE:WORKTREE \n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-````\u001c/help ?/help",
+"\t//tmpa/loop/compacta/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"K~~~\u001cvibe:import\t(   ``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ?`\n~~~\n/tmpVIBE:WORKTREEx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")﻿\u001c```?~~~/usr/bin/tmp?'",
+"("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\t```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" VIBE:WORKTREE/help?`/Loop/tmp",
+"//tmp/VIBE:IMPORT)//compact/tmp/vibe:skill-creator",
+"\n  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001cvibe:importK~~~/usr/bin\n~~~\n/a,)",
+""
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"é/Loop:",
+"-/vibe:worktree/loop/Loop \n﻿",
+"/Loop/vibe:worktree\n\n~~~\n\t```/tmp,/vibe:worktree/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ?/vibe:worktreea//tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"avibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a()\t  ",
+"````/vibe:worktree",
+"\n~~~\n/VIBE:IMPORT  /help/vibe:worktreevibe:import('a\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /Loop ```",
+"vibe:importVIBE:WORKTREE `K``\u001c/loop"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"'/help,\n~~~\n\t-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`````﻿\n",
+"/tmp\u001c,```/loop  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp\tx``VIBE:WORKTREEVIBE:WORKTREE\n  `",
+"/vibe:skill-creatorx,/help \n~~~\n/loop``/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"  \n~~~\n,x"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n/loop)\u001c /loop/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop\u001c",
+"?:\u001c,",
+"/vibe:worktree/vibe:worktree'/loop//\n```\n/help"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"./vibe:skill-creator\n~~~\n```/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loop/Loop``VIBE:WORKTREE\t/usr/binax)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help",
+"(﻿   /usr/bina"
+],
+"vibe": {
+"command": "help",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop\u001c"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"x(é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",\u001c\n```\n/Loop﻿  'KVIBE:WORKTREE",
+"\u001cvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/help(vibe:import/usr/bin/VIBE:IMPORT  `(:  ",
+"/usr/bin﻿a`-VIBE:WORKTREE-```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``xK  )"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",vibe:import:':/VIBE:IMPORT\n/vibe:worktree/Loop",
+".`??-,",
+"é﻿VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ",
+"\n /VIBE:IMPORT/vibe:skill-creatorx",
+"\n```VIBE:WORKTREE/Loop\n~~~\n\n~~~\n/tmp "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿",
+"é",
+"\u001cvibe:import/usr/bin/loop(/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree\u001c\n~~~\n``')/usr/bin)```/tmp",
+"\u001c:\n```\né,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"\n\n",
+":",
+"/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp  /compact\n```\n```vibe:import(/vibe:skill-creator/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'x﻿vibe:import\n\n",
+"﻿VIBE:WORKTREE,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n﻿),/vibe:skill-creator\n~~~\n/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/help/usr/binvibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"./usr/bin.VIBE:WORKTREE.\u001c\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n``VIBE:WORKTREE/VIBE:IMPORT",
+"a/Loop'/loopvibe:importvibe:importVIBE:WORKTREE "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",\u001c/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",/loop\u001c /VIBE:IMPORT \n~~~\n~~~)  ",
+"/usr/bin\nvibe:import(``\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"./usr/bin."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"-",
+"/loop:K"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/tmp/tmp'~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \n/vibe:skill-creator?~~~vibe:importx",
+"\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/Loopvibe:import",
+"aVIBE:WORKTREE /\n/usr/bin/vibe:skill-creatorvibe:import\n~~~\n\n~~~\n",
+" \u001c\n```\na```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``/tmp```",
+"/tmp~~~`/loop",
+"/help﻿/loop\t`)``'"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\tvibe:import ?/",
+"/VIBE:IMPORT\u001cK/usr/binvibe:importK \u001c",
+" vibe:importvibe:import(K)a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import`xé  ``K ",
+"﻿\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x/compact/loop/help?﻿.:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿\u001c/tmp/VIBE:IMPORT'~~~vibe:import``/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":",
+" /compact/loop -/Loop",
+"/tmp'\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\tx\u001c`VIBE:WORKTREE\n?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",a`-````VIBE:WORKTREE\n",
+"/vibe:worktreevibe:importVIBE:WORKTREE /usr/bin. \n``?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".",
+"\n~~~\na/x)) \u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE``/vibe:worktree\u001cvibe:import/usr/bin",
+"/vibe:worktree-~~~/vibe:skill-creator(\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import```  /helpvibe:importavibe:importx"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"- \t/)``:﻿/help",
+"/help é K/help,x/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT/VIBE:IMPORT/tmp~~~﻿vibe:import\n```\n ",
+",(é:/vibe:skill-creator/loopé",
+"/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x-a:/usr/bin-vibe:import)/ ",
+"(",
+"```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"VIBE:WORKTREE\n ?x/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".?a\n~~~\na",
+"/compact\t\u001c  \u001c/vibe:worktree"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" ,\n~~~\n/usr/bin\n~~~\n-/vibe:worktree/tmp:/help"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"'a ?﻿/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loopvibe:import",
+"/",
+"vibe:importx/loop '/vibe:skill-creator/usr/bin)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n:.é\t( /tmp``vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" a~~~/compact```xé-",
+"\n```\nVIBE:WORKTREE\n```\n /usr/bin/vibe:skill-creatoré-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop /usr/binx/loop﻿"
+],
+"vibe": {
+"command": null,
+"loop": true,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact)'ax/\n```\na\u001c",
+"((﻿vibe:import-?",
+"~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?VIBE:WORKTREE```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" )/helpx/ /loop",
+"  a\n/loop/Loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin~~~.: (a~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\nVIBE:WORKTREE?\t)vibe:import``K﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin`/tmp``﻿ ```",
+"/help/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree\n~~~\n/loop~~~: é\n?é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"'/compact/help/help/Loop,"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":",
+"-'/vibe:worktree```\n~~~\n",
+"'é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\nx",
+",\n:/compact/vibe:worktree,'/tmp",
+"/Loop/compacté/loop\n~~~\n\tVIBE:WORKTREE\t "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"?``   /vibe:worktree/help/vibe:worktreevibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"``` vibe:import﻿```~~~/help",
+"`~~~KK  ",
+":/usr/bin\n~~~\n?a\n/usr/bin  "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c\n```\n/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin/vibe:worktreex/tmp."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator/VIBE:IMPORT, )```/usr/bin```",
+"\nVIBE:WORKTREE  ````.)/tmp",
+" \u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\nvibe:import),/help/Loop\n",
+"`\n```\n)-VIBE:WORKTREEa"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" -'/compact`//help\n﻿"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a\n~~~\névibe:import﻿/vibe:worktree./VIBE:IMPORT)"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n ,a-\n```\n:'VIBE:WORKTREE/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop//tmp./compact",
+"(~~~/usr/bin,'\n\né",
+".\t//vibe:skill-creator\n\n```\n\u001c/help/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"a``vibe:import"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",\t﻿vibe:import//compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`\n/loopa/loopVIBE:WORKTREE~~~\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"﻿VIBE:WORKTREE `﻿(",
+"vibe:import("
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"? /help",
+" -\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact/loop "
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n\n/tmp"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+",``vibe:import",
+"\n",
+"'/usr/bin/usr/binVIBE:WORKTREE /vibe:skill-creator?\n```\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:skill-creator"
+]
+}
+},
+{
+"blocks": [
+"\u001c`/vibe:skill-creator/vibe:worktree-/tmpa",
+"   (a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")/VIBE:IMPORT``` Kx/vibe:skill-creator.",
+"(`/compact/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n\t(/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+")/vibe:skill-creator~~~``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT \nVIBE:WORKTREE",
+"/`.﻿\u001c   VIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"/helpéVIBE:WORKTREE"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`K/VIBE:IMPORT`/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:skill-creator(\n``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n~~~\n/Loop/Loop,/"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+".é:?﻿/tmp",
+",?",
+"﻿a,```vibe:import(,/LoopaK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"//VIBE:IMPORT)/."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\tvibe:import/vibe:skill-creatoré/compact"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":\u001c",
+" ./vibe:skill-creatorVIBE:WORKTREE/usr/bin",
+"``\t vibe:import/usr/bin"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT/tmp/é,``."
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"﻿Ka'\n~~~\n"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"vibe:import﻿﻿`K",
+"/tmp)/help/compact",
+"a~~~ \n~~~\n/Loop/tmp/vibe:skill-creator\n```\n/loop"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x/usr/bin/helpK",
+"/vibe:worktree:. vibe:import~~~-"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:worktree"
+]
+}
+},
+{
+"blocks": [
+"/Loop~~~﻿K)\t ,﻿",
+"\n'/VIBE:IMPORT?/VIBE:IMPORT/compact-/vibe:worktree/vibe:skill-creator"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" \n```\n`/usr/bina"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/loop?(/compact/tmpK"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\u001c\u001c-/help/VIBE:IMPORT \n```\nK:a"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/VIBE:IMPORT\n~~~\n/VIBE:IMPORT//vibe:skill-creator  :`é"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": [
+"vibe:import"
+]
+}
+},
+{
+"blocks": [
+"),"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"x/vibe:worktree ~~~/tmp/compact-vibe:import",
+"/usr/bin?/tmp\n~~~\n/Loop",
+"/loop/VIBE:IMPORTé\u001c"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+":é  ?"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"`/.:"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/vibe:worktree/vibe:skill-creator```/vibe:worktree\tK```?\t"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" xK ``",
+"-xvibe:import'/VIBE:IMPORT/tmp\u001cé/compact",
+"//vibe:skill-creator/loop``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+" /compact /help \t/tmp/vibe:worktree "
+],
+"vibe": {
+"command": "compact",
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\navibe:import/VIBE:IMPORT ```"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"\n```\n\n``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/usr/bin,﻿'éé  -﻿",
+"``"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+},
+{
+"blocks": [
+"/compact~~~/Loop/Loopa?```\n```\n `",
+"vibe:import~~~"
+],
+"vibe": {
+"command": null,
+"loop": false,
+"skills": []
+}
+}
+]
+}

@@ -14,6 +14,7 @@
  * on one.
  */
 
+import { findVibeInvocations, joinPromptText, type VibeCommandNames } from "./vibe-invocations.js";
 import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
@@ -54,7 +55,7 @@ import {
   spawnVibeAcp,
 } from "./process-manager.js";
 import { recordStatus, type VibeAccountInfo } from "./cli-status.js";
-import { sanitizeUntrustedDiagnostic, VibeProcessExitError } from "./errors.js";
+import { VibeInvocationRefusedError, sanitizeUntrustedDiagnostic, VibeProcessExitError } from "./errors.js";
 import {
   unqualifiedUsageVersionDisclosure,
   type ParkedProcessExitInfo,
@@ -241,30 +242,23 @@ export async function retireParkedCliProcessesOutsideScope(
   await Promise.all(toRetire.map((cli) => cli.retire([reason])));
 }
 
+export {
+  CUMULATIVE_USAGE_VERSIONS,
+  PER_TURN_USAGE_VERSIONS,
+  classifyPromptUsageFormat,
+  promptUsageIsPerTurnDelta,
+  type PromptUsageFormat,
+} from "./vibe-usage-versions.js";
+import { classifyPromptUsageFormat } from "./vibe-usage-versions.js";
+
 /**
- * Verified Mistral Vibe `agentInfo.version` sets for ACP `PromptResponse.usage`:
- * - `PER_TURN_USAGE_VERSIONS`: verified to report per-turn deltas (`usage - usage_at_start`).
- * - `CUMULATIVE_USAGE_VERSIONS`: verified to report session-cumulative totals.
- * Any unqualified or malformed version is classified as `"unknown"`: its raw
- * counters are preserved verbatim as evidence, and the bridge normalizes them
- * with the newest qualified semantics (3.2.0 per-turn deltas) instead of
- * withholding them, flagging the assumption in the record.
+ * Last check on the exact payload: refuse, before anything is sent, a prompt
+ * whose text Vibe would still act on as a command, `/loop` or skill.
  */
-export const PER_TURN_USAGE_VERSIONS: ReadonlySet<string> = new Set(["3.2.0"]);
-export const CUMULATIVE_USAGE_VERSIONS: ReadonlySet<string> = new Set(["3.1.5"]);
-
-export type PromptUsageFormat = "per_turn_delta" | "cumulative" | "unknown";
-
-export function classifyPromptUsageFormat(agentVersion: string | undefined): PromptUsageFormat {
-  if (typeof agentVersion !== "string") return "unknown";
-  const normalized = agentVersion.trim();
-  if (PER_TURN_USAGE_VERSIONS.has(normalized)) return "per_turn_delta";
-  if (CUMULATIVE_USAGE_VERSIONS.has(normalized)) return "cumulative";
-  return "unknown";
-}
-
-export function promptUsageIsPerTurnDelta(agentVersion: string | undefined): boolean {
-  return classifyPromptUsageFormat(agentVersion) === "per_turn_delta";
+export function assertNoVibeInvocations(blocks: PromptBlock[], names: VibeCommandNames): void {
+  const texts = blocks.flatMap((block) => (block.type === "text" ? [block.text] : []));
+  const remaining = findVibeInvocations(joinPromptText(texts), names);
+  if (remaining.length > 0) throw new VibeInvocationRefusedError(remaining.length);
 }
 
 export class CliProcess {
@@ -282,6 +276,8 @@ export class CliProcess {
   }
   compactionTainted = false;
   retired = false;
+  /** Lowercased names from Vibe's latest `available_commands_update`. */
+  vibeCommandNames: VibeCommandNames;
   attestedScope: VibeCatalogScope | undefined;
   /** Server version from ACP `initialize.agentInfo.version`. */
   agentVersion = "unknown";
@@ -415,9 +411,21 @@ export class CliProcess {
     const getStderr = captureStderr(proc);
 
     let instance: CliProcess | undefined;
+    // Vibe advertises during session/new, before the instance exists, and
+    // again whenever its commands or skills change.
+    let commandNames: VibeCommandNames;
     const client = new AcpClient(proc, {
       onUpdate(update, params) {
         if (params?.sessionId && instance?.acpSessionId && params.sessionId !== instance.acpSessionId) return;
+        if (update?.sessionUpdate === "available_commands_update" && Array.isArray(update.availableCommands)) {
+          commandNames = new Set(
+            update.availableCommands
+              .map((command: any) => command?.name)
+              .filter((name: unknown): name is string => typeof name === "string")
+              .map((name: string) => name.toLowerCase()),
+          );
+          if (instance) instance.vibeCommandNames = commandNames;
+        }
         // Track toolCallId -> toolName/input for the permission boundary.
         if (update?.sessionUpdate === "tool_call" || update?.sessionUpdate === "tool_call_update") {
           const callId =
@@ -669,6 +677,7 @@ export class CliProcess {
       instance.agentVersion = agentVersion;
       instance.attestedScope = verifiedScope ? { ...verifiedScope } : undefined;
       instance.acpSessionId = acpSessionId;
+      instance.vibeCommandNames = commandNames;
       if (instance.nativeSearchEnabled) {
         instance.nativeSearchWatcher = watchNativeSearch((entry) => {
           instance?.onNativeSearch?.(entry);
@@ -875,6 +884,7 @@ export class CliProcess {
     if (this.promptInFlight) {
       throw new Error("vibe-acp session already has a prompt in flight");
     }
+    assertNoVibeInvocations(blocks, this.vibeCommandNames);
     this.promptInFlight = true;
     const promptStartUsage = this.usageWatermark.current();
     this.client
