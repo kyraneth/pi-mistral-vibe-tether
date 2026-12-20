@@ -1,6 +1,6 @@
 {
   "name": "pi-mistral-vibe-tether",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Use your Mistral Vibe subscription in Pi through the official Vibe client; Pi runs your tools and keeps your history, with Pi's system prompt preserved, plus the client's own guidance and tether instructions.",
   "piTether": {
     "prompt": "exact",

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.7
+
+- Recognize Vibe 3.2.7's prompt usage as per-turn deltas, like 3.2.0 and 3.2.4, so it is recorded as verified instead of flagged. Vibe 3.2.7 keeps 3.2.4's usage computation and `usage_update` fields unchanged.
+
 ## 0.1.6
 
 - Send prompt text to the model literally. Vibe treats a leading `/command`, a leading `/loop`, a leading `/skill` (including a lone `/` before the name) and every `/skill` mention outside code as instructions: it runs the command, appends hidden loop-scheduling text, or appends the skill's full body. The tether now wraps each such word in backticks, which Vibe leaves alone, across every text block it sends, replayed history included. It reads the live names from each `available_commands_update` (before any list arrives, every slash word counts), re-runs Vibe 3.1.5's exact rules over the final text and refuses the turn rather than send anything Vibe would still act on. Each quoted request records one log entry with counts only, never the text. Replaces the static slash-command table and the English "literal text" prefix, which did not stop mentions.

@@ -10,8 +10,9 @@
  */
 // 3.2.4: same `_usage(session, at_start)` as 3.2.0 (vibe/acp/agent.py); its
 // baseline is taken when the turn starts after the session goes idle. Observed
-// per turn on a live two-turn session (input 6,716 then 6,735).
-export const PER_TURN_USAGE_VERSIONS: ReadonlySet<string> = new Set(["3.2.0", "3.2.4"]);
+// per turn on a live two-turn session (input 6,716 then 6,735). 3.2.7: same
+// `_usage` and `_send_usage_update` as 3.2.4; live input 6,765 then 6,778.
+export const PER_TURN_USAGE_VERSIONS: ReadonlySet<string> = new Set(["3.2.0", "3.2.4", "3.2.7"]);
 export const CUMULATIVE_USAGE_VERSIONS: ReadonlySet<string> = new Set(["3.1.5"]);
 
 export type PromptUsageFormat = "per_turn_delta" | "cumulative" | "unknown";

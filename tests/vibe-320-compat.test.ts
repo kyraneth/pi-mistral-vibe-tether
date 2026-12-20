@@ -375,7 +375,7 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
     expect(specs[0]!.effortLevelsKnown).toBe(true);
   });
 
-  it.each(["3.2.0", "3.2.4"])("reports exact per-turn usage on parked sessions when Vibe %s returns per-turn delta PromptResponse.usage", async (agentVersion) => {
+  it.each(["3.2.0", "3.2.4", "3.2.7"])("reports exact per-turn usage on parked sessions when Vibe %s returns per-turn delta PromptResponse.usage", async (agentVersion) => {
     const dir = makeTempDir("vibe-320-usage-");
     const sourceHome = join(dir, "source-vibe");
     mkdirSync(sourceHome, { recursive: true });
@@ -445,7 +445,7 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
     expect((m1.usage as any).transport.versionVerified).toBe(true);
   });
 
-  it.each(["3.2.0", "3.2.4"])("reports exact episode usage across a tool handoff on a parked %s session", async (agentVersion) => {
+  it.each(["3.2.0", "3.2.4", "3.2.7"])("reports exact episode usage across a tool handoff on a parked %s session", async (agentVersion) => {
     const dir = makeTempDir("vibe-320-handoff-");
     const sourceHome = join(dir, "source-vibe");
     mkdirSync(sourceHome, { recursive: true });
@@ -548,7 +548,7 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
     expect(m2b.usage.output).toBe(70);
   });
 
-  it.each(["3.2.0", "3.2.4"])("charges only the second episode when Vibe compaction stops a %s turn after a tool handoff", async (agentVersion) => {
+  it.each(["3.2.0", "3.2.4", "3.2.7"])("charges only the second episode when Vibe compaction stops a %s turn after a tool handoff", async (agentVersion) => {
     const dir = makeTempDir("vibe-320-handoff-compact-");
     const sourceHome = join(dir, "source-vibe");
     mkdirSync(sourceHome, { recursive: true });
@@ -722,11 +722,12 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
     expect(cliStatusLine()).not.toContain("usage notice:");
   });
 
-  it("gates per-turn usage strictly to verified exact set {3.2.0, 3.2.4}, keeps 3.1.5 cumulative, and treats unqualified/malformed versions as unknown", () => {
-    expect([...PER_TURN_USAGE_VERSIONS]).toEqual(["3.2.0", "3.2.4"]);
+  it("gates per-turn usage strictly to verified exact set {3.2.0, 3.2.4, 3.2.7}, keeps 3.1.5 cumulative, and treats unqualified/malformed versions as unknown", () => {
+    expect([...PER_TURN_USAGE_VERSIONS]).toEqual(["3.2.0", "3.2.4", "3.2.7"]);
 
     expect(classifyPromptUsageFormat("3.2.4")).toBe("per_turn_delta");
     expect(promptUsageIsPerTurnDelta("3.2.4")).toBe(true);
+    expect(classifyPromptUsageFormat("3.2.7")).toBe("per_turn_delta");
     expect(CUMULATIVE_USAGE_VERSIONS.has("3.1.5")).toBe(true);
 
     expect(classifyPromptUsageFormat("3.1.5")).toBe("cumulative");
@@ -739,6 +740,8 @@ describe("Mistral Vibe 3.2.0 compatibility", () => {
       "3.2",
       "3.2.1",
       "3.2.3",
+      "3.2.5",
+      "3.2.6",
       "3.2.40",
       "3.20.0",
       "4.0.0",
