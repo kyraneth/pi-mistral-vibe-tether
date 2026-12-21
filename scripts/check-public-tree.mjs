@@ -12,7 +12,8 @@ const rules = [
   ['private-reference', /\x7aamil|\u0632ميل|\x6dario\.garden|\x6dario|\x68awat|\x6byra-server|\x63osmos|\x2fdatapool|\x2fhome\/|\x73haredbrain|\x72uling|\x66orgejo|\x73cratch\//i],
   ['internal-note', /(?:\bout\/[^\s"'()]*\.md|\(#[0-9]+\))/i],
   ['internal-host', /\b(?:[a-z0-9-]+\.)+(?:lan|internal|local)\b(?![.\w-])/i],
-  ['personal-email', /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i],
+  // RFC 2606 reserved domains can never be a person's address (test canaries).
+  ['personal-email', /\b[A-Z0-9._%+-]+@(?!(?:[A-Z0-9-]+\.)*(?:invalid|test|example|example\.(?:com|net|org))(?![.\w-]))[A-Z0-9.-]+\.[A-Z]{2,}\b/i],
   ['credential', /(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16}|sk-[A-Za-z0-9_-]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/i],
   ['credential-assignment', /(?:password|api[_-]?key|access[_-]?token|secret)\s*[:=]\s*["'][A-Za-z0-9_+/-]{20,}["']/i],
 ];

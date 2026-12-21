@@ -1906,7 +1906,7 @@ describe("abort stops in-flight native search", () => {
     expect(entries.some((e: any) => e.dir === "cancel")).toBe(true);
     expect(activeCliProcessCount()).toBe(0);
     expect(getCliProcess(sessionId)).toBeUndefined();
-    if (incarnationRoot) expect(existsSync(incarnationRoot)).toBe(false);
+    if (incarnationRoot) expect(existsSync(incarnationRoot)).toBe(true);
     expect(
       cliBefore.proc.exitCode !== null || cliBefore.proc.signalCode !== null,
     ).toBe(true);

@@ -17,8 +17,11 @@
 import { findVibeInvocations, joinPromptText, type VibeCommandNames } from "./vibe-invocations.js";
 import type { ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { stat } from "node:fs/promises";
+import { lstatSync, unlinkSync } from "node:fs";
+import { mkdir, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { holdWriterLease, recordVendorSession } from "pi-tether-core/retention";
+import type { RetentionPi, Store, VendorSessionJoin, WriterLease } from "pi-tether-core/retention";
 import { AcpClient, AcpRpcError, CLIENT_CAPABILITIES, CLIENT_INFO } from "./acp-client.js";
 import {
   createSessionUsageWatermark,
@@ -26,7 +29,7 @@ import {
   type CumulativeUsageSnapshot,
   type SessionUsageWatermark,
 } from "./event-bridge.js";
-import { normalizeVibeHomePath, sessionDir } from "./data-dir.js";
+import { normalizeVibeHomePath } from "./data-dir.js";
 import {
   MCP_SERVER_NAME,
   sessionMcpServer,
@@ -41,9 +44,10 @@ import {
   type HandoffInvocation,
   type HandoffResult,
 } from "./handoff-broker.js";
-import { linkHostLogin, type LoginVerification } from "./login.js";
+import { assertLoginSafe, linkHostLogin, type LoginVerification } from "./login.js";
 import { modelOptionsFromConfigOptions } from "./catalog.js";
 import {
+  DEFAULT_MISTRAL_API_BASE,
   scopeFromIdentityPayload,
   scopesEqual,
   type VibeCatalogScope,
@@ -55,7 +59,8 @@ import {
   spawnVibeAcp,
 } from "./process-manager.js";
 import { recordStatus, type VibeAccountInfo } from "./cli-status.js";
-import { VibeInvocationRefusedError, sanitizeUntrustedDiagnostic, VibeProcessExitError } from "./errors.js";
+import { VibeInvocationRefusedError, sanitizeUntrustedDiagnostic, VibeProcessExitError, nameUnsafeDataDir } from "./errors.js";
+
 import {
   unqualifiedUsageVersionDisclosure,
   type ParkedProcessExitInfo,
@@ -69,8 +74,20 @@ import {
 } from "./native-search.js";
 import type { PromptBlock } from "./pi-context.js";
 import { stageSessionVibeHome } from "./vibe-config.js";
-import { removeTreeSync, runtimeDir } from "./runtime-dir.js";
+import { runtimeDir } from "./runtime-dir.js";
 import { stageProbeVibeHome } from "./vibe-config.js";
+import { provisionIncarnation, PROBE_INCARNATION_ID, LAYOUT as RETENTION_LAYOUT, PROVIDER as RETENTION_PROVIDER, descriptor as retentionDescriptor } from "./retention.mjs";
+import { vibeScopeDigest, vibeScopeRef } from "./vibe-scope-ref.js";
+import { retryNoticeFact } from "./retry-notice.js";
+
+/** Provision a store; a private-folder refusal is rethrown with core's reason. */
+function provisionStore(id: string): ReturnType<typeof provisionIncarnation> {
+  try {
+    return provisionIncarnation(undefined, id);
+  } catch (error) {
+    throw nameUnsafeDataDir(error);
+  }
+}
 
 const VIBE_BUILTINS: ReadonlySet<string> = new Set([
   "read_file",
@@ -141,7 +158,11 @@ function isLoginFault(error: unknown): boolean {
 }
 
 export interface OpenInput {
-  /** Pi session id: keys the pool, the staged home, and the tool schema. */
+  /**
+   * Process pool key only: it keys the parked-process pool and staged
+   * files, and is not by itself the journal owner (see
+   * `retentionSessionId`).
+   */
   sessionId: string;
   requestSignature: string;
   systemPrompt: string;
@@ -157,6 +178,106 @@ export interface OpenInput {
   attestedScope?: VibeCatalogScope;
   verifyIdentityScope?: VibeCatalogScope;
   onIdentityVerified?: (scope: VibeCatalogScope) => void;
+  /**
+   * Composed journal surface for the vendor-session join
+   * (`{ appendEntry: pi.appendEntry, sessionManager: ctx.sessionManager }`).
+   * When absent, the module-level active surface (set at session start) is
+   * used; without either, no join is recorded and the vendor files stay
+   * protected as unmapped.
+   */
+  retentionPi?: RetentionPi;
+  /**
+   * Proven journal owner for the vendor-session join, when the caller
+   * (Pi) supplied the initiating session id. When absent, the owner is
+   * proven from the retention surface itself
+   * (`retentionPi.sessionManager.getSessionId()`); the pool key above is
+   * never used as a substitute, so a sessionless `streamSimple` still
+   * joins correctly or surfaces unmapped coverage.
+   */
+  retentionSessionId?: string;
+  /** Effective endpoint for opaque lane identity in provider facts. */
+  endpoint?: string;
+  /** Provider-fact sink from the shared usage recorder. */
+  recordFact?: (event: string, data: unknown) => unknown;
+}
+
+let activeRetentionPi: RetentionPi | undefined;
+
+/** Bind the journal surface of the initiating Pi session (factory wiring). */
+export function setActiveRetentionPi(pi: RetentionPi | undefined): void {
+  activeRetentionPi = pi;
+}
+
+export function getActiveRetentionPi(): RetentionPi | undefined {
+  return activeRetentionPi;
+}
+
+/**
+ * Remove only the adapter-created login symlink itself (never its target)
+ * after the child has exited and the link verified intact. Anything that
+ * is not a symlink is left exactly as found.
+ */
+function unlinkLoginLink(vibeHome: string): void {
+  const link = join(vibeHome, ".env");
+  try {
+    if (lstatSync(link).isSymbolicLink()) unlinkSync(link);
+  } catch {
+    /* already gone, or not ours to remove */
+  }
+}
+
+/**
+ * Surface vendor files left without a journal join. The files stay
+ * protected as unmapped (never deleted); the fixed status text carries no
+ * session identifiers.
+ */
+function surfaceUnmappedVendorSession(reason: string): void {
+  recordStatus({
+    lastError: `vendor session files retained as unmapped (${reason}); no join was recorded`,
+  });
+}
+
+/**
+ * The journal owner proven for a vendor-session join: the explicit
+ * initiating session when Pi supplied one, else the retention surface's
+ * own current session. The process pool key is never an owner substitute.
+ */
+function provenJournalOwner(
+  retentionPi: RetentionPi,
+  explicit: string | undefined,
+): string | undefined {
+  if (typeof explicit === "string" && explicit.length > 0) return explicit;
+  try {
+    const id = retentionPi.sessionManager?.getSessionId?.();
+    return typeof id === "string" && id.length > 0 ? id : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The retention surface, its session manager and the proven journal
+ * owner, captured synchronously when an open starts — before any
+ * `await`. The vendor-session join made after `session/new` is written
+ * only for exactly this capture: the surface object and manager are the
+ * initiating session's identity (a later session start, including a
+ * same-ID reload, installs a new surface/manager), and core's
+ * `recordVendorSession` re-checks the manager's current session id
+ * against the captured owner, refusing a stale owner.
+ */
+interface RetentionSurfaceCapture {
+  surface: RetentionPi | undefined;
+  manager: RetentionPi["sessionManager"] | undefined;
+  owner: string | undefined;
+}
+
+function captureRetentionSurface(input: OpenInput): RetentionSurfaceCapture {
+  const surface = input.retentionPi ?? activeRetentionPi;
+  return {
+    surface,
+    manager: surface?.sessionManager,
+    owner: surface ? provenJournalOwner(surface, input.retentionSessionId) : undefined,
+  };
 }
 
 export class VibeScopeVerificationError extends Error {
@@ -289,6 +410,14 @@ export class CliProcess {
 
   private sink: EpisodeSink | undefined;
   private promptInFlight = false;
+  /**
+   * Initiation-pinned fact recorder for the in-flight prompt only. Set by
+   * each sendPrompt call; a parked process never reuses a previous turn's
+   * recorder for a later turn's retry notices.
+   */
+  private retryRecordFact: ((event: string, data: unknown) => unknown) | undefined;
+  private retryScopeRef: string | undefined;
+  private retryScopeKey: string | undefined;
   private handoffs: HandoffInvocation[] = [];
   private pending = new Map<string, HandoffInvocation>();
   /** Tool calls actually delivered to Pi via sink.onHandoffCall. */
@@ -304,6 +433,10 @@ export class CliProcess {
   readonly incarnationRoot: string;
   readonly vibeHome: string;
   private readonly verifyLogin: (() => Promise<LoginVerification>) | undefined;
+  private readonly store: Store;
+  private lease: WriterLease | undefined;
+  /** The process exited on its own (crash/abrupt), not by our teardown. */
+  private unexpectedExit = false;
   private retiring: Promise<void> | undefined;
   private readonly statusControllers = new Set<AbortController>();
 
@@ -314,7 +447,7 @@ export class CliProcess {
     private readonly toolsPath: string | undefined,
     private readonly sessionKeyInit: string,
     getStderr: () => string,
-    extra: { incarnationRoot: string; vibeHome: string; verifyLogin: (() => Promise<LoginVerification>) | undefined },
+    extra: { incarnationRoot: string; vibeHome: string; verifyLogin: (() => Promise<LoginVerification>) | undefined; store: Store; lease: WriterLease | undefined },
   ) {
     this.piSessionId = input.sessionId;
     this.requestSignature = input.requestSignature;
@@ -326,9 +459,14 @@ export class CliProcess {
     this.incarnationRoot = extra.incarnationRoot;
     this.vibeHome = extra.vibeHome;
     this.verifyLogin = extra.verifyLogin;
+    this.store = extra.store;
+    this.lease = extra.lease;
   }
 
   static async open(input: OpenInput): Promise<CliProcess> {
+    // Capture the initiating retention surface synchronously, before any
+    // await can let a session switch or reload replace it.
+    const retentionCapture = captureRetentionSurface(input);
     // Setup-scoped abort: do not pass input.signal directly to spawnVibeAcp,
     // where process-manager would listen for the entire parked lifetime.
     const setupAbort = new AbortController();
@@ -338,19 +476,44 @@ export class CliProcess {
       else input.signal.addEventListener("abort", forwardSetupAbort, { once: true });
     }
     try {
-      return await CliProcess.openSetup(input, setupAbort.signal);
+      return await CliProcess.openSetup(input, setupAbort.signal, retentionCapture);
     } finally {
       if (input.signal) input.signal.removeEventListener("abort", forwardSetupAbort);
     }
   }
 
-  private static async openSetup(input: OpenInput, setupSignal: AbortSignal): Promise<CliProcess> {
+  private static async openSetup(
+    input: OpenInput,
+    setupSignal: AbortSignal,
+    retentionCapture: RetentionSurfaceCapture,
+  ): Promise<CliProcess> {
     const piSessionId = input.sessionId;
     const acpKey = randomUUID();
-    const incarnationRoot = join(sessionDir(piSessionId), acpKey);
-    const vibeHome = join(incarnationRoot, "vibe-home");
+    // Provision the private per-incarnation store first: its payload root
+    // is this process's VIBE_HOME and survives exit (retention.mjs).
+    const store = provisionStore(acpKey);
+    const incarnationRoot = store.root;
+    const vibeHome = store.root;
     const workspace = join(vibeHome, "workspace");
     input.signal?.throwIfAborted();
+    // Writer lease before any writer can start; held through observed
+    // child exit and final login verification in retire().
+    const held = holdWriterLease(store, "vibe-acp");
+    if (held.state !== "held") {
+      throw new Error(
+        held.state === "busy"
+          ? "mistral-vibe incarnation store is busy; refusing to start a writer"
+          : `mistral-vibe incarnation store is unsafe (${held.reason}); refusing to start a writer`,
+      );
+    }
+    const lease = held.lease;
+    const releaseLease = (): void => {
+      try {
+        lease.release();
+      } catch {
+        /* release is idempotent; an unproven release stays protected */
+      }
+    };
 
     let verifyLogin: (() => Promise<LoginVerification>) | undefined;
     let toolsPath: string | undefined;
@@ -370,7 +533,7 @@ export class CliProcess {
       });
       verifyLogin = await linkHostLogin(vibeHome);
       if (input.tools.length > 0) {
-        toolsPath = writeToolSchema(piSessionId, input.tools, incarnationRoot);
+        toolsPath = writeToolSchema(piSessionId, input.tools, join(runtimeDir(), `tools-${acpKey}.json`));
         mcpServer = sessionMcpServer({
           toolsPath,
           socketPath: input.handoffSocket,
@@ -379,13 +542,9 @@ export class CliProcess {
         });
       }
     } catch (error) {
-      if (!isLoginFault(error)) {
-        try {
-          removeTreeSync(incarnationRoot);
-        } catch {
-          /* already gone */
-        }
-      }
+      // No writer ever started: back the claim out and retain the
+      // provisioned payload (empty or adapter-staged) for the owner.
+      releaseLease();
       throw error;
     }
 
@@ -399,13 +558,7 @@ export class CliProcess {
         nativeSearch: input.nativeSearch,
       });
     } catch (error) {
-      if (!isLoginFault(error)) {
-        try {
-          removeTreeSync(incarnationRoot);
-        } catch {
-          /* already gone */
-        }
-      }
+      releaseLease();
       throw error;
     }
     const getStderr = captureStderr(proc);
@@ -440,6 +593,9 @@ export class CliProcess {
       },
       onPermissionRequest(params) {
         return instance?.decidePermission(params) ?? { outcome: "denied" as const };
+      },
+      onRetrying(params) {
+        instance?.handleRetryNotice(params);
       },
       onDiagnostic() {},
     });
@@ -477,6 +633,60 @@ export class CliProcess {
       }, { signal: input.signal });
       const acpSessionId = String(opened?.sessionId ?? "");
       if (!acpSessionId) throw new Error("vibe-acp session/new returned no sessionId");
+      // Record the vendor-session join immediately after ID allocation,
+      // before identity/config checks. Capture never aborts setup; a gap
+      // only leaves the files protected as unmapped. The vendor id is
+      // validated with the descriptor before any append, and the join
+      // owner is the proven journal session captured when this open
+      // started, never the pool key and never whatever session is active
+      // now: if the initiating surface/manager is no longer active
+      // (a switch to another session, or a same-ID reload, during
+      // `session/new`), the join is refused and surfaced as unmapped
+      // instead of being written into the new session's journal. Core's
+      // `recordVendorSession` additionally re-checks the captured
+      // manager's current session id against the captured owner.
+      {
+        const retentionPi = retentionCapture.surface;
+        const staleInitiatingSurface =
+          retentionPi !== undefined &&
+          // Explicit or not, the surface must still be the active one: a
+          // switch or same-ID reload installs a new surface object, and
+          // pi.appendEntry writes to whichever session is current.
+          (activeRetentionPi !== retentionPi ||
+            (retentionCapture.manager !== undefined &&
+              retentionPi.sessionManager !== retentionCapture.manager));
+        if (!retentionDescriptor.validateId(acpSessionId)) {
+          surfaceUnmappedVendorSession("invalid vendor session id");
+        } else if (!retentionPi) {
+          surfaceUnmappedVendorSession("no journal surface bound");
+        } else if (!retentionCapture.owner) {
+          surfaceUnmappedVendorSession("no proven journal owner");
+        } else if (staleInitiatingSurface) {
+          surfaceUnmappedVendorSession("initiating session superseded during setup");
+        } else {
+          const join: VendorSessionJoin = {
+            provider: RETENTION_PROVIDER,
+            piSessionId: retentionCapture.owner,
+            storeRef: store.storeRef,
+            layout: RETENTION_LAYOUT,
+            vendorConversationId: acpSessionId,
+            parentVendorConversationId: null,
+            vendorVersion:
+              agentVersion !== "unknown" && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/.test(agentVersion)
+                ? agentVersion
+                : null,
+            at: Date.now(),
+          };
+          try {
+            const result = recordVendorSession(retentionPi, join);
+            if (result.coverage.journal === "failed") {
+              surfaceUnmappedVendorSession(result.reason ?? "join not recorded");
+            }
+          } catch {
+            surfaceUnmappedVendorSession("join append threw");
+          }
+        }
+      }
       let verifiedScope: VibeCatalogScope | undefined = input.attestedScope ? { ...input.attestedScope } : undefined;
       if (input.verifyIdentityScope) {
         let identity: unknown;
@@ -673,7 +883,7 @@ export class CliProcess {
         throw new VibeProcessExitError({ code: proc.exitCode, signal: proc.signalCode ?? null, stderr: getStderr() });
       }
 
-      instance = new CliProcess(proc, client, input, toolsPath, acpKey, getStderr, { incarnationRoot, vibeHome, verifyLogin });
+      instance = new CliProcess(proc, client, input, toolsPath, acpKey, getStderr, { incarnationRoot, vibeHome, verifyLogin, store, lease });
       instance.agentVersion = agentVersion;
       instance.attestedScope = verifiedScope ? { ...verifiedScope } : undefined;
       instance.acpSessionId = acpSessionId;
@@ -701,12 +911,25 @@ export class CliProcess {
       } catch {
         /* already disposed */
       }
+      // A process that already exited on its own crashed during setup:
+      // unknown exit keeps the claim for reconciliation (design section
+      // 6.3 crash rule), whatever the login link now looks like.
+      const alreadyExited = proc.exitCode !== null || proc.signalCode !== null;
       await forceKillProcess(proc);
-      if (!isLoginFault(error)) {
+      if (!alreadyExited && verifyLogin) {
+        // Final checkpoint after observed exit: only a verified adapter
+        // link may be removed, and only then is the claim released. A
+        // fault or uncertain checkpoint keeps both claim and link.
+        let verified = false;
         try {
-          removeTreeSync(incarnationRoot);
+          await verifyLogin();
+          verified = true;
         } catch {
-          /* already gone */
+          verified = false;
+        }
+        if (verified) {
+          unlinkLoginLink(vibeHome);
+          releaseLease();
         }
       }
       throw error;
@@ -740,6 +963,27 @@ export class CliProcess {
 
   async verifyLoginLink(): Promise<LoginVerification | undefined> {
     return this.verifyLogin ? await this.verifyLogin() : undefined;
+  }
+
+  /** This incarnation's retention store identity (opaque comparison key). */
+  get storeRef(): string {
+    return this.store.storeRef;
+  }
+
+  private releaseLease(): void {
+    if (!this.lease) return;
+    const lease = this.lease;
+    this.lease = undefined;
+    try {
+      const result = lease.release();
+      if (result.state === "unsafe") {
+        recordStatus({
+          lastError: "writer lease was not released; the store claim is retained for reconciliation",
+        });
+      }
+    } catch {
+      /* already released */
+    }
   }
 
   noteToolName(toolCallId: string, toolName: string): void {
@@ -863,6 +1107,7 @@ export class CliProcess {
    */
   deliverToolResults(
     results: Array<{ id: string; result: HandoffResult }>,
+    recordFact?: (event: string, data: unknown) => unknown,
   ): boolean {
     const expected =
       this.surfacedIds.size > 0
@@ -877,15 +1122,27 @@ export class CliProcess {
       this.surfacedIds.delete(id);
       call.respond(result);
     }
+    // The same ACP prompt now continues under Pi's continuation stream: its
+    // initiation-pinned recorder owns retry facts from here on, not the
+    // finished first episode's.
+    if (recordFact && this.promptInFlight) this.retryRecordFact = recordFact;
     return true;
   }
 
-  sendPrompt(blocks: PromptBlock[]): void {
+  sendPrompt(
+    blocks: PromptBlock[],
+    recordFact?: (event: string, data: unknown) => unknown,
+  ): void {
     if (this.promptInFlight) {
       throw new Error("vibe-acp session already has a prompt in flight");
     }
     assertNoVibeInvocations(blocks, this.vibeCommandNames);
     this.promptInFlight = true;
+    // The recorder pinned at this prompt's initiation owns its retry
+    // facts. A caller that supplies none (direct open-then-prompt use)
+    // falls back to the recorder the process was opened with. The
+    // per-prompt recorder is cleared when the prompt settles.
+    this.retryRecordFact = recordFact ?? this.input.recordFact;
     const promptStartUsage = this.usageWatermark.current();
     this.client
       .request("session/prompt", {
@@ -894,6 +1151,7 @@ export class CliProcess {
       })
       .then((result: AcpPromptResult) => {
         this.promptInFlight = false;
+        this.retryRecordFact = undefined;
         if (this.retired) return;
         // The terminal stays exactly as reported (true wire counters); the
         // bridge owns lifting a per-turn shape into session-cumulative space.
@@ -901,9 +1159,48 @@ export class CliProcess {
       })
       .catch((error: unknown) => {
         this.promptInFlight = false;
+        this.retryRecordFact = undefined;
         if (this.retired) return;
         this.sink?.onFatal(error);
       });
+  }
+
+  private handleRetryNotice(params: unknown): void {
+    if (!this.alive) return;
+    // Only the in-flight prompt's initiation-pinned recorder may record:
+    // the pin itself refuses a moved branch or replaced session, instead
+    // of comparing session id strings at receipt time.
+    if (!this.promptInFlight) return;
+    const record =
+      typeof params === "object" && params !== null && !Array.isArray(params)
+        ? (params as Record<string, unknown>)
+        : undefined;
+    const wireSession = record?.sessionId;
+    if (typeof wireSession === "string" && wireSession.length > 0 && wireSession !== this.acpSessionId) return;
+    if (record?.sessionId !== undefined && (typeof wireSession !== "string" || wireSession.length === 0)) return;
+    const ref = this.retryRecordFact;
+    if (!ref) return;
+    try {
+      const endpoint = this.attestedScope?.endpoint ?? this.input.endpoint ?? DEFAULT_MISTRAL_API_BASE;
+      const scopeKey = `${endpoint}|${this.attestedScope ? vibeScopeDigest(this.attestedScope) : "unverified"}`;
+      if (this.retryScopeKey !== scopeKey || !this.retryScopeRef) {
+        this.retryScopeKey = scopeKey;
+        this.retryScopeRef = vibeScopeRef();
+      }
+      const verified = this.attestedScope !== undefined;
+      const lane = {
+        selector: null,
+        scopeRef: this.retryScopeRef,
+        binding: verified ? ("verified" as const) : ("unverified" as const),
+        bindingBasis: verified ? ("same-session" as const) : ("none" as const),
+      };
+      const result = ref("pi.provider.retry", retryNoticeFact(params, { lane }));
+      if (result && typeof (result as Promise<unknown>).catch === "function") {
+        (result as Promise<unknown>).catch(() => {});
+      }
+    } catch {
+      /* a fact-recording fault must not break ACP notifications */
+    }
   }
 
   cancel(): void {
@@ -916,8 +1213,8 @@ export class CliProcess {
     this.nativeSearchWatcher?.flushIncomplete(this.acpSessionId, "cancelled");
   }
 
-  /** Read account and identity on this live connection. */
-  async readAccountStatus(options?: { signal?: AbortSignal }): Promise<VibeAccountInfo> {
+  /** Raw account and identity replies on this exact live connection. */
+  async readAllowanceSnapshot(options?: { signal?: AbortSignal }): Promise<{ account: unknown; identity: unknown }> {
     // Session-scoped account reads: the official server keys these to the ACP session.
     const opAbort = new AbortController();
     this.statusControllers.add(opAbort);
@@ -930,16 +1227,39 @@ export class CliProcess {
     const identityReq = this.client.request("_identity/read", { sessionId: this.acpSessionId }, { signal: opAbort.signal });
     accountReq.catch(() => {});
     identityReq.catch(() => {});
+    const accountRead = accountReq.then(
+      (value) => ({ ok: true as const, value }),
+      (error) => {
+        // A failed account read owns the result; abort its identity sibling.
+        opAbort.abort();
+        return { ok: false as const, error };
+      },
+    );
+    const identityRead = identityReq.then(
+      (value) => ({ ok: true as const, value }),
+      (error) => ({ ok: false as const, error }),
+    );
     try {
-      const [account, identity] = await Promise.all([accountReq, identityReq]);
-      const info = parseAccountInfo(account, identity);
-      recordStatus({ account: info });
-      return info;
+      const [accountResult, identityResult] = await Promise.all([accountRead, identityRead]);
+      if (!accountResult.ok) throw accountResult.error;
+      if (!identityResult.ok) {
+        if (options?.signal?.aborted) throw identityResult.error;
+        return { account: accountResult.value, identity: undefined };
+      }
+      return { account: accountResult.value, identity: identityResult.value };
     } finally {
       opAbort.abort();
       this.statusControllers.delete(opAbort);
       if (options?.signal) options.signal.removeEventListener("abort", forwardAbort);
     }
+  }
+
+  /** Read account and identity on this live connection. */
+  async readAccountStatus(options?: { signal?: AbortSignal }): Promise<VibeAccountInfo> {
+    const snapshot = await this.readAllowanceSnapshot(options);
+    const info = parseAccountInfo(snapshot.account, snapshot.identity);
+    recordStatus({ account: info });
+    return info;
   }
 
   async readIdentity(options?: { signal?: AbortSignal }): Promise<unknown> {
@@ -962,6 +1282,7 @@ export class CliProcess {
   private handleExit(code: number | null, signal: NodeJS.Signals | null): void {
     this.exitCode = code;
     this.exitSignal = signal;
+    if (!this.retired) this.unexpectedExit = true;
     for (const controller of this.statusControllers) {
       try { controller.abort(); } catch { /* already settled */ }
     }
@@ -1017,7 +1338,11 @@ export class CliProcess {
       // Observe the child exit before answering blocked MCP calls: a
       // retired session must never deliver a tool result (strict spill
       // refusal relies on this), and answering first could let the old
-      // child log a result after retirement was decided.
+      // child log a result after retirement was decided. An exit already
+      // observed before this teardown began was not ours: it is unknown /
+      // crash exit and keeps the claim (design section 6.3 crash rule).
+      const alreadyExited =
+        this.proc.exitCode !== null || this.proc.signalCode !== null;
       await forceKillProcess(this.proc);
       for (const [, call] of this.pending) {
         call.respond({
@@ -1032,19 +1357,31 @@ export class CliProcess {
       }
       this.pending.clear();
       this.surfacedIds.clear();
-      const rootExists = await stat(this.incarnationRoot).then(() => true).catch(() => false);
-      if (rootExists) {
+      // Final checkpoint after observed exit, on every started path.
+      // Release happens only on a clean, verified teardown: an unexpected
+      // exit (crash/abrupt), a login fault, or an unverifiable checkpoint
+      // retains claim and link for explicit reconciliation.
+      let loginOk = false;
+      if (this.verifyLogin) {
         try {
-          if (this.verifyLogin) await this.verifyLogin();
+          await this.verifyLogin();
+          loginOk = true;
         } catch (error) {
           recordStatus({ lastError: error instanceof Error ? error.message : String(error) });
-          return;
         }
       }
-      try {
-        removeTreeSync(this.incarnationRoot);
-      } catch {
-        /* already gone */
+      const cleanTeardown = !alreadyExited && !this.unexpectedExit;
+      if (!cleanTeardown && loginOk) {
+        recordStatus({
+          lastError: "writer lease retained for reconciliation after abrupt vibe-acp exit",
+        });
+      }
+      if (cleanTeardown && loginOk) {
+        // Vendor files survive retire/exit; only the adapter-created login
+        // link is removed (after observed exit and verification), and the
+        // writer lease is released last.
+        unlinkLoginLink(this.vibeHome);
+        this.releaseLease();
       }
     })();
     this.retiring = retiring;
@@ -1075,18 +1412,17 @@ function pickBoolean(...values: unknown[]): boolean | undefined {
   return undefined;
 }
 
-/** Merge the account and identity replies into one readout. */
+/**
+ * Merge the account and identity replies into one readout. Identity fields
+ * (account id/email/names, workspace and organization ids and names) and
+ * key preview material are stripped here at ingress by allowlist: they
+ * never enter the returned object.
+ */
 export function parseAccountInfo(account: any, identity: any): VibeAccountInfo {
   const plan = account?.plan ?? identity?.plan ?? {};
   const planOffer = account?.plan_offer ?? account?.planOffer ?? identity?.plan_offer ?? identity?.planOffer ?? {};
   const apiKey = account?.api_key ?? account?.apiKey ?? identity?.api_key ?? identity?.apiKey ?? {};
   const budget = account?.budget ?? identity?.budget ?? {};
-  const workspaceObj = identity?.workspace ?? account?.workspace;
-  const organizationObj = identity?.organization ?? account?.organization;
-  const firstName = pickString(identity?.first_name, identity?.firstName);
-  const lastName = pickString(identity?.last_name, identity?.lastName);
-  const derivedName =
-    firstName || lastName ? `${firstName ?? ""} ${lastName ?? ""}`.trim() : undefined;
   return {
     planName: pickString(plan?.name, plan?.title, account?.planName, account?.plan_name, identity?.planName),
     planTitle: pickString(plan?.title, account?.planTitle, account?.plan_title, identity?.planTitle),
@@ -1128,32 +1464,18 @@ export function parseAccountInfo(account: any, identity: any): VibeAccountInfo {
       identity?.accessScope,
       identity?.access_scope,
     ),
-    workspace: pickString(
-      typeof workspaceObj === "string" ? workspaceObj : undefined,
-      workspaceObj?.name,
-      identity?.workspaceName,
-      account?.workspaceName,
-    ),
-    organization: pickString(
-      typeof organizationObj === "string" ? organizationObj : undefined,
-      organizationObj?.name,
-      identity?.organizationName,
-      account?.organizationName,
-    ),
-    accountName: pickString(derivedName, account?.accountName, account?.account_name, identity?.accountName, identity?.account_name, identity?.name),
-    email: pickString(identity?.email, account?.email),
   };
 }
 
-/**
- * Read account and identity on an open ACP client: open a session (when
- * supported) and read both, returning the merged metadata. Records nothing
- * and touches no login state; callers own those decisions.
- */
-export async function readAccountOnAcpClient(
+export interface VibeAccountSnapshot {
+  account: unknown;
+  identity: unknown;
+}
+
+async function readAccountSnapshotOnAcpClient(
   client: AcpClient,
   options: { cwd: string; signal?: AbortSignal; onConfigOptions?: (configOptions: unknown) => void },
-): Promise<VibeAccountInfo> {
+): Promise<VibeAccountSnapshot> {
   let probeSessionId: string | undefined;
   try {
     const opened = await client.request(
@@ -1177,42 +1499,96 @@ export async function readAccountOnAcpClient(
     if (options.signal.aborted) opAbort.abort();
     else options.signal.addEventListener("abort", forwardAbort, { once: true });
   }
-  let account: any;
-  let identity: any;
   try {
     const accountReq = client.request("_account/read", readParams, { signal: opAbort.signal });
     const identityReq = client.request("_identity/read", readParams, { signal: opAbort.signal });
-    accountReq.catch(() => {});
-    identityReq.catch(() => {});
-    [account, identity] = await Promise.all([accountReq, identityReq]);
+    const accountRead = accountReq.then(
+      (value) => ({ ok: true as const, value }),
+      (error) => {
+        opAbort.abort();
+        return { ok: false as const, error };
+      },
+    );
+    const identityRead = identityReq.then(
+      (value) => ({ ok: true as const, value }),
+      (error) => ({ ok: false as const, error }),
+    );
+    const [accountResult, identityResult] = await Promise.all([accountRead, identityRead]);
+    if (!accountResult.ok) throw accountResult.error;
+    if (!identityResult.ok) {
+      if (options.signal?.aborted) throw identityResult.error;
+      return { account: accountResult.value, identity: undefined };
+    }
+    return { account: accountResult.value, identity: identityResult.value };
   } finally {
     opAbort.abort();
     if (options.signal) options.signal.removeEventListener("abort", forwardAbort);
   }
-  return parseAccountInfo(account, identity);
 }
 
 /**
- * Read the Vibe account and budget on an existing connection, or on a
- * short-lived probe that links the host login by reference (metadata only)
- * and never reads credential bytes. Records the readout and returns it.
+ * Read account and identity on an open ACP client: open a session (when
+ * supported) and read both, returning the merged metadata. Records nothing
+ * and touches no login state; callers own those decisions.
  */
-export async function queryVibeAccountStatus(options?: { signal?: AbortSignal; sourceVibeHome?: string }): Promise<VibeAccountInfo> {
-  const open = [...live, ...parked.values()].find((cli) => cli.alive);
-  if (open) return open.readAccountStatus({ signal: options?.signal });
+export async function readAccountOnAcpClient(
+  client: AcpClient,
+  options: { cwd: string; signal?: AbortSignal; onConfigOptions?: (configOptions: unknown) => void },
+): Promise<VibeAccountInfo> {
+  const snapshot = await readAccountSnapshotOnAcpClient(client, options);
+  return parseAccountInfo(snapshot.account, snapshot.identity);
+}
 
-  const probeHome = join(runtimeDir(), `account-probe-${randomUUID().slice(0, 8)}`);
+async function withAccountProbe<T>(
+  options: { signal?: AbortSignal; sourceVibeHome?: string } | undefined,
+  read: (client: AcpClient, probeHome: string, signal?: AbortSignal) => Promise<T>,
+  afterRead?: () => void,
+): Promise<T> {
+  // Sessionless account checks have no conversation to trace or learn, so
+  // they share one fixed, persistent probe store under the private root
+  // (Tether Core, 2026-12-15) instead of a new incarnation per check: it is
+  // claimed by the same writer lease and never deleted by the tether.
+  const probeStore = provisionStore(PROBE_INCARNATION_ID);
+  const probeHome = probeStore.root;
   let verifyLogin: (() => Promise<unknown>) | undefined;
+  let lease: WriterLease | undefined;
   let proc: ChildProcess | undefined;
   let client: AcpClient | undefined;
   let loginFaulted = false;
+  let result: T;
+  let primaryError: unknown;
+  let hasPrimaryError = false;
+  let postExitFault: unknown;
   try {
     options?.signal?.throwIfAborted();
+    // Login safety before the writer lease: `assertLoginSafe` is a pure
+    // check of the already-recorded global link fault and needs no
+    // writer. A fault recorded by an earlier probe (whose claim the
+    // section 6.3 crash rule keeps for reconciliation) must refuse
+    // cleanly here, before any new claim is taken — otherwise every
+    // later read would leak another permanent pre-open claim while the
+    // fault persists. The lease still precedes every actual writer
+    // effect below (staging, linking, spawning).
+    assertLoginSafe();
+    const held = holdWriterLease(probeStore, "account-probe");
+    if (held.state !== "held") {
+      throw new Error(
+        held.state === "busy"
+          ? "mistral-vibe account probe store is busy; refusing to start a writer"
+          : `mistral-vibe account probe store is unsafe (${held.reason}); refusing to start a writer`,
+      );
+    }
+    lease = held.lease;
     await stageProbeVibeHome(probeHome);
     verifyLogin = options?.sourceVibeHome
       ? await linkHostLogin(probeHome, join(normalizeVibeHomePath(options.sourceVibeHome), ".env"))
       : await linkHostLogin(probeHome);
-    proc = spawnAcpProbe(probeHome, { signal: options?.signal });
+    proc = spawnAcpProbe(probeHome, {
+      signal: options?.signal,
+      disableMcp: true,
+      disableTools: true,
+      disableSessionLogging: true,
+    });
     client = new AcpClient(proc, {
       onUpdate() {},
       onPermissionRequest: () => ({ outcome: "denied" as const }),
@@ -1223,30 +1599,86 @@ export async function queryVibeAccountStatus(options?: { signal?: AbortSignal; s
       clientCapabilities: CLIENT_CAPABILITIES,
       clientInfo: CLIENT_INFO,
     }, { signal: options?.signal });
-    const info = await readAccountOnAcpClient(client, {
-      cwd: join(probeHome, "workspace"),
-      signal: options?.signal,
-    });
+    result = await read(client, probeHome, options?.signal);
     try {
       if (verifyLogin) await verifyLogin();
     } catch (error) {
       loginFaulted = true;
       throw error;
     }
-    recordStatus({ account: info, loginLinked: true });
-    return info;
+    afterRead?.();
   } catch (error) {
-    if (isLoginFault(error)) loginFaulted = true;
-    throw error;
+    hasPrimaryError = true;
+    primaryError = error;
+    if (isLoginFault(error)) {
+      loginFaulted = true;
+      recordStatus({ lastError: error instanceof Error ? error.message : String(error) });
+    }
   } finally {
     try { client?.dispose(); } catch { /* already disposed */ }
+    // An exit already observed before this teardown was not ours: unknown /
+    // crash exit keeps the claim (design section 6.3 crash rule).
+    const alreadyExited = proc
+      ? proc.exitCode !== null || proc.signalCode !== null
+      : false;
     await forceKillProcess(proc);
-    if (!loginFaulted) {
-      try {
-        removeTreeSync(probeHome);
-      } catch {
-        /* already gone */
+    if (lease) {
+      if (!proc) {
+        // Proven pre-open failure: no writer ever started, so always back
+        // this probe's own claim out (design section 6.3), even when the
+        // failure was a login fault discovered while staging. Keeping it
+        // would leak one permanent claim per later read; the recorded
+        // global fault itself refuses later probes before they lease.
+        try { lease.release(); } catch { /* already released */ }
+      } else if (!alreadyExited && !loginFaulted && verifyLogin) {
+        // Final checkpoint after observed exit: the claim is released only
+        // when the login link still verifies intact. The persistent probe
+        // store keeps its link either way (shared store, never unlinked
+        // here); a fault or uncertain checkpoint keeps the claim AND is
+        // surfaced below — it must never be swallowed over a reading
+        // already taken, which would be reported as current verified.
+        try {
+          await verifyLogin();
+          try { lease.release(); } catch { /* already released */ }
+        } catch (error) {
+          postExitFault = error;
+          loginFaulted = true;
+          recordStatus({ lastError: error instanceof Error ? error.message : String(error) });
+        }
       }
     }
   }
+  if (postExitFault !== undefined && !hasPrimaryError) {
+    throw postExitFault;
+  }
+  if (hasPrimaryError) throw primaryError;
+  return result!;
+}
+
+/** Raw qualified tool-less private ephemeral account snapshot for allowance. */
+export async function readVibeAllowanceProbe(options?: {
+  signal?: AbortSignal;
+  sourceVibeHome?: string;
+}): Promise<VibeAccountSnapshot> {
+  return withAccountProbe(options, (client, probeHome, signal) =>
+    readAccountSnapshotOnAcpClient(client, {
+      cwd: join(probeHome, "workspace"),
+      signal,
+    }),
+  );
+}
+
+/**
+ * Read the Vibe account and budget on a short-lived probe that links the host
+ * login by reference (metadata only) and never reads credential bytes.
+ * Records the legacy readout and returns it. This never reuses another
+ * session's connection.
+ */
+export async function queryVibeAccountStatus(options?: { signal?: AbortSignal; sourceVibeHome?: string }): Promise<VibeAccountInfo> {
+  const snapshot = await withAccountProbe(options, (client, probeHome, signal) =>
+    readAccountSnapshotOnAcpClient(client, { cwd: join(probeHome, "workspace"), signal }),
+  );
+  const info = parseAccountInfo(snapshot.account, snapshot.identity);
+  recordStatus({ account: info, loginLinked: true });
+  return info;
 }

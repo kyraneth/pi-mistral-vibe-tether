@@ -66,18 +66,23 @@ describe("runtime directory", () => {
   });
 
   it("honours the explicit runtime base override", () => {
-    const base = freshDir("t-rt-base-");
+    // Beside the per-test TMPDIR, as setup does: core refuses a runtime base
+    // inside the session-writable temporary directory.
+    const base = track(mkdtempSync(join(dirname(tmpdir()), "t-rt-base-")));
     process.env.PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR = base;
     resetRuntimeDirForTests();
     expect(runtimeDir().startsWith(join(base, "pi-mistral-vibe-"))).toBe(true);
     expect(statSync(runtimeDir()).mode & 0o777).toBe(0o700);
   });
 
-  it("falls back to the system temporary directory", () => {
+  it("falls back outside the session temporary directory", () => {
     delete process.env.PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR;
     resetRuntimeDirForTests();
     const dir = runtimeDir();
-    expect(dir.startsWith(tmpdir())).toBe(true);
+    // Core candidates: XDG_RUNTIME_DIR first, then the system temp root.
+    // Either is outside the session TMPDIR scratch by physical ancestry.
+    const bases = [process.env.XDG_RUNTIME_DIR, "/tmp"].filter(Boolean) as string[];
+    expect(bases.some((base) => dir.startsWith(base))).toBe(true);
     expect(statSync(dir).mode & 0o777).toBe(0o700);
   });
 
@@ -142,9 +147,15 @@ describe("tether data directory", () => {
     expect(tetherDataDir()).toBe(process.env[DATA_DIR_ENV]);
   });
 
-  it("falls back under the pi agent home", () => {
+  it("falls back to the core private root under the XDG data home", () => {
     delete process.env[DATA_DIR_ENV];
-    expect(tetherDataDir()).toBe(join(homedir(), ".pi", "agent", "mistral-vibe-tether"));
+    const xdg = track(mkdtempSync(join(tmpdir(), "t-xdg-data-")));
+    process.env.XDG_DATA_HOME = xdg;
+    try {
+      expect(tetherDataDir()).toBe(join(realpathSync(xdg), "mistral-vibe-tether"));
+    } finally {
+      delete process.env.XDG_DATA_HOME;
+    }
   });
 
   it("resolves the official CLI state home", () => {

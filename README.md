@@ -50,13 +50,14 @@ Open `/model` and choose a model under **mistral-vibe**.
 
 ## Commands, tools and settings
 
-The tether adds no model tools to Pi. You can optionally let Vibe search the web itself.
+The tether adds no tools for the model's work. Its allowance reader adds `/tether-usage` and a read-only `provider_allowance` tool, shared with other tethers, that report your Vibe budget. You can optionally let Vibe search the web itself.
 
 | In Pi | When to use it |
 | --- | --- |
 | `/vibe-login` | Sign in or change workspaces. Signing in refreshes the model list. |
 | `/vibe-status` | Check your account, workspace and budget. After a turn, check the selected model, thinking level, usage warnings and last error. |
 | `/vibe-status refresh` | Get a fresh model list and see which models were removed. |
+| `/tether-usage` | See the allowance of every installed tether in one place. |
 
 Set these optional environment variables before starting Pi.
 
@@ -72,6 +73,7 @@ With search enabled, Vibe reads connector metadata. Only web searches and openin
 ### Details
 
 - `PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR` sets a short, writable path for temporary session files and sockets.
+- `PI_MISTRAL_VIBE_TETHER_DATA_DIR` sets the private folder that holds each session's Vibe home.
 - `PI_MISTRAL_VIBE_TETHER_STRICT=1` stops requests whenever a limitation applies. **This blocks ordinary prompts** because Vibe always adds guidance. Sign-in still works.
 - `PI_MISTRAL_VIBE_TETHER_DUMP` saves diagnostic messages to `frames.jsonl` in the directory you specify. Leave it unset to avoid logging conversations.
 
@@ -85,7 +87,7 @@ Each session raises Vibe's own compaction threshold to the highest value Vibe al
 
 ## Usage and limits
 
-**Use `/vibe-status` to check your allowance.** It shows the percentage used and reset time when Vibe reports them. The client version appears only if `/vibe-login` or a live turn has reported it since Pi started.
+**Use `/vibe-status` to check your allowance.** It shows the percentage used and reset time when Vibe reports them. During a session it asks that session's own Vibe connection; otherwise it starts a short check that runs no model. Missing values stay unknown rather than zero. When Vibe retries a request, Pi records the reason category. The client version appears only if `/vibe-login` or a live turn has reported it since Pi started.
 
 Pi’s journal separates tokens spent from context size. Pi understands the running totals from Vibe 3.1.5 and per-prompt counts from 3.2.0, 3.2.4 and 3.2.7. For other or unreadable versions, it assumes per-prompt counts and flags them as unverified. Missing counts or prices can leave totals unknown. Dollar amounts are API list-price estimates, not subscription charges.
 
@@ -95,7 +97,7 @@ Vibe decides when to compact from its own size estimate, which can run above the
 
 ## Privacy and terms
 
-The tether links your Vibe login file (normally `~/.vibe/.env`) into a private temporary home for each model session. It checks the file without reading or copying credentials. Sign-in and model checks use your real Vibe home, where Vibe can write files. The temporary home doesn’t restrict filesystem access.
+Each model session gets its own private Vibe home under `~/.local/share/mistral-vibe-tether` (or `$XDG_DATA_HOME/mistral-vibe-tether`), readable only by you. The tether links your Vibe login file (normally `~/.vibe/.env`) into it, checks the file without reading or copying credentials, and removes the link when the session ends. Vibe's own conversation files stay there afterwards; the tether never deletes them. Allowance checks outside a session share one such home, which keeps its link. Sign-in and model checks use your real Vibe home, where Vibe can write files. The private home doesn’t restrict filesystem access.
 
 Pi saves the model list with account, workspace, organization and server information in `models-store.json` in its agent directory.
 
@@ -110,7 +112,7 @@ This independent extension isn’t a Mistral product. Check the terms and allowa
 
 ## Versions
 
-**0.1.7** recognizes Vibe 3.2.7’s usage reports. [Changelog](https://github.com/kyraneth/pi-mistral-vibe-tether/blob/main/CHANGELOG.md) · [Releases](https://github.com/kyraneth/pi-mistral-vibe-tether/releases)
+**0.1.8** reads your Vibe allowance through the shared tether core, keeps each session’s Vibe home, and prices Vibe turns completely. [Changelog](https://github.com/kyraneth/pi-mistral-vibe-tether/blob/main/CHANGELOG.md) · [Releases](https://github.com/kyraneth/pi-mistral-vibe-tether/releases)
 
 Part of the Pi tether family:
 

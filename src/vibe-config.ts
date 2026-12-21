@@ -11,7 +11,8 @@
  * official `~/.vibe` tree.
  */
 
-import { mkdir, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { existingSessionDir, sessionVibeHome } from "./data-dir.js";
 import { removeTreeSync } from "./runtime-dir.js";
@@ -186,10 +187,15 @@ export async function stageProbeVibeHome(vibeHome: string): Promise<string> {
     'disabled_tools = ["*"]',
     "",
     "[session_logging]",
+    "enabled = false",
     "generate_titles = false",
   ];
-  await writeFile(join(vibeHome, "config.toml"), `${lines.join("\n")}\n`, {
-    mode: 0o600,
-  });
+  // The probe store is shared by concurrent sessionless checks: write a
+  // private temporary file and rename it, so a running Vibe never reads a
+  // partly written config.
+  const target = join(vibeHome, "config.toml");
+  const temporary = `${target}.${randomUUID()}.tmp`;
+  await writeFile(temporary, `${lines.join("\n")}\n`, { mode: 0o600, flag: "wx" });
+  await rename(temporary, target);
   return vibeHome;
 }

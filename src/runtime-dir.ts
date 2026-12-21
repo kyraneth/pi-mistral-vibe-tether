@@ -1,20 +1,24 @@
 /**
- * Private runtime directory for this package.
+ * Private runtime directory for this package: disposable socket scratch.
  *
- * Ephemeral state (staged per-session `VIBE_HOME` trees, session staging, and
- * handoff sockets) lives here. The directory is created on first use with
- * mode 0700 and removed on exit. The base directory is chosen explicitly:
- * `PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR` when set, otherwise the system
- * temporary directory (which honours `TMPDIR`), falling back to
- * `XDG_RUNTIME_DIR` when a socket path would not fit under the temporary
- * directory. A path that fits nowhere fails loudly naming the bases, instead
- * of silently moving state elsewhere.
+ * The directory itself is core's `createRuntimeDirectory` (one rule for
+ * every tether: explicit owner-private base, else XDG runtime, else the
+ * system temp root — always outside the session-writable TMPDIR and short
+ * enough for a handoff socket). It holds only adapter scratch
+ * (`handoff.sock`, `handoff.secret`, probe cwds). Vendor homes live in the
+ * provisioned per-incarnation stores under the private data root
+ * (src/retention.mjs), never here, so cleaning this directory on exit can
+ * never delete a vendor session original.
+ *
+ * The explicit base override is this package's own variable, passed to the
+ * core allocator as its `override`; the core instance is recreated when the
+ * variable changes before allocation (tests) and never after.
  */
 
-import { chmodSync, lstatSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, lstatSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { HANDOFF_SOCKET_NAME, RUNTIME_FILE_MODE } from "pi-tether-core/runtime";
+import { createRuntimeDirectory, HANDOFF_SOCKET_NAME, RUNTIME_FILE_MODE } from "pi-tether-core/runtime";
+import type { RuntimeDirectory } from "pi-tether-core/runtime";
 
 export { HANDOFF_SOCKET_NAME, RUNTIME_FILE_MODE };
 
@@ -23,81 +27,54 @@ export const RUNTIME_DIR_ENV = "PI_MISTRAL_VIBE_TETHER_RUNTIME_DIR";
 
 const PREFIX = "pi-mistral-vibe-";
 
-let dir: string | undefined;
+let impl: RuntimeDirectory | undefined;
+let implOverride: string | undefined;
 
-function privateDir(base: string): string {
-  const path = mkdtempSync(join(base, PREFIX));
-  // mkdtempSync applies the inherited umask, which can remove owner search access.
-  chmodSync(path, 0o700);
-  return path;
-}
-
-function socketFits(base: string): boolean {
-  // sockaddr_un.sun_path is 108 bytes on Linux (unix(7)) and 104 on macOS
-  // (XNU bsd/sys/un.h). Leave one byte for NUL; count UTF-8 bytes, not JS chars.
-  // https://man7.org/linux/man-pages/man7/unix.7.html
-  // https://github.com/apple-oss-distributions/xnu/blob/main/bsd/sys/un.h
-  const sunPathBytes = process.platform === "darwin" ? 104 : 108;
-  // Node mkdtempSync appends six random characters to the prefix.
-  return (
-    Buffer.byteLength(join(base, `${PREFIX}XXXXXX`, HANDOFF_SOCKET_NAME)) <
-    sunPathBytes
-  );
-}
-
-/** The private directory for this process, created on first use (mode 0700). */
-function createRuntimeDir(): string {
-  const override = process.env[RUNTIME_DIR_ENV];
-  if (override) {
-    try {
-      return privateDir(override);
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      throw new Error(
-        `mistral-vibe tether runtime directory unavailable under ${RUNTIME_DIR_ENV}: ${detail}. Check the override and the sandbox write grants.`,
-        { cause: error },
-      );
-    }
+function currentImpl(): RuntimeDirectory {
+  const override = process.env[RUNTIME_DIR_ENV] || undefined;
+  if (!impl || (implOverride !== override && impl.existingRuntimeDir() === undefined)) {
+    impl = createRuntimeDirectory(PREFIX, { override });
+    implOverride = override;
   }
-  const base = tmpdir();
-  if (socketFits(base)) {
-    try {
-      return privateDir(base);
-    } catch (error) {
-      const detail = error instanceof Error ? error.message : String(error);
-      throw new Error(
-        `mistral-vibe tether runtime directory unavailable under TMPDIR: ${detail}. Check TMPDIR and the sandbox write grants.`,
-        { cause: error },
-      );
-    }
-  }
-  const xdg = process.env.XDG_RUNTIME_DIR;
-  if (xdg && socketFits(xdg)) {
-    try {
-      return privateDir(xdg);
-    } catch {
-      /* fall through to the loud failure below */
-    }
-  }
-  throw new Error(
-    `mistral-vibe tether runtime directory unavailable: no usable base. Set ${RUNTIME_DIR_ENV} or TMPDIR to a writable path short enough for a handoff socket.`,
-  );
+  return impl;
 }
 
 /** The private directory for this process, created on first use (mode 0700). */
 export function runtimeDir(): string {
-  dir ??= createRuntimeDir();
-  return dir;
+  return currentImpl().runtimeDir();
 }
 
 /** The cached directory, without allocating during shutdown cleanup. */
 export function existingRuntimeDir(): string | undefined {
-  return dir;
+  return impl?.existingRuntimeDir();
 }
 
 /** Path to `name` inside the private directory. */
 export function runtimeFile(name: string): string {
-  return join(runtimeDir(), name);
+  return currentImpl().runtimeFile(name);
+}
+
+/**
+ * Remove the directory and everything in it. Registered on `process.on("exit")`,
+ * so it must stay synchronous. A killed process can still leak the directory —
+ * but it leaks a `0700` directory no other user can open. Only disposable
+ * adapter scratch lives here; vendor files are never under it.
+ */
+export function cleanupRuntimeDir(): void {
+  // Core removes with a plain recursive rm, which cannot enter a directory
+  // the client made read-only; restore owner permissions on directories first
+  // (never files, never symlink targets) so such a tree is not leaked.
+  const dir = impl?.existingRuntimeDir();
+  if (dir) restorePermissions(dir);
+  impl?.cleanupRuntimeDir();
+}
+
+/** Test seam: forget the current directory without removing it. */
+export function resetRuntimeDirForTests(): void {
+  impl?.resetRuntimeDirForTests();
+  // Forget the stamped override too: the next allocation re-reads the env.
+  impl = undefined;
+  implOverride = undefined;
 }
 
 /**
@@ -107,6 +84,9 @@ export function runtimeFile(name: string): string {
  * mutating a file's mode would mutate a hardlink held outside the tree.
  * Symlinks are never followed, chmodded, or recursed into: their targets
  * are outside the tree and must be left untouched.
+ *
+ * Only for known disposable adapter scratch (legacy staged homes and probe
+ * cwds). Never point this at a provisioned incarnation store.
  */
 function restorePermissions(path: string): void {
   let stat;
@@ -132,29 +112,8 @@ function restorePermissions(path: string): void {
   }
 }
 
-/** Remove a tree, first restoring permissions the client may have locked down. */
+/** Remove a known disposable adapter-scratch tree. Never a vendor store. */
 export function removeTreeSync(target: string): void {
   restorePermissions(target);
   rmSync(target, { recursive: true, force: true });
-}
-
-/**
- * Remove the directory and everything in it. Registered on `process.on("exit")`,
- * so it must stay synchronous. A killed process can still leak the directory —
- * but it leaks a `0700` directory no other user can open.
- */
-export function cleanupRuntimeDir(): void {
-  if (!dir) return;
-  const path = dir;
-  dir = undefined;
-  try {
-    removeTreeSync(path);
-  } catch {
-    /* already gone, or not ours to remove */
-  }
-}
-
-/** Test seam: forget the current directory without removing it. */
-export function resetRuntimeDirForTests(): void {
-  dir = undefined;
 }

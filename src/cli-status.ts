@@ -15,13 +15,38 @@ export interface VibeAccountInfo {
   paygEnabled?: boolean;
   keyScope?: string;
   accessScope?: string;
-  workspace?: string;
-  organization?: string;
   status?: string;
   planKind?: string;
   planOfferKind?: string;
-  accountName?: string;
-  email?: string;
+}
+
+/**
+ * The only account fields legacy status may carry. Identity fields (account
+ * id/email/names, workspace and organization ids and names) and key preview
+ * material are stripped at ingress here, by allowlist, never by filtering
+ * rendered output.
+ */
+const ACCOUNT_INFO_KEYS = [
+  "planName",
+  "planTitle",
+  "usagePercentage",
+  "resetAt",
+  "paygEnabled",
+  "keyScope",
+  "accessScope",
+  "status",
+  "planKind",
+  "planOfferKind",
+] as const;
+
+function sanitizeAccountInfo(account: VibeAccountInfo | undefined): VibeAccountInfo | undefined {
+  if (!account || typeof account !== "object") return undefined;
+  const clean: VibeAccountInfo = {};
+  for (const key of ACCOUNT_INFO_KEYS) {
+    const value = account[key];
+    if (value !== undefined) (clean as Record<string, unknown>)[key] = value;
+  }
+  return clean;
 }
 
 export interface CliStatus {
@@ -40,7 +65,9 @@ export interface CliStatus {
 const status: CliStatus = {};
 
 export function recordStatus(patch: Partial<CliStatus>): void {
-  Object.assign(status, patch);
+  const { account, ...rest } = patch;
+  Object.assign(status, rest);
+  if ("account" in patch) status.account = sanitizeAccountInfo(account);
 }
 
 export function cliStatus(): CliStatus {
@@ -63,13 +90,6 @@ export function cliStatusLine(s: CliStatus = cliStatus()): string {
   ];
   if (s.account) {
     const account = s.account;
-    if (account.accountName || account.email) {
-      const label =
-        account.accountName && account.email
-          ? `${account.accountName} (${account.email})`
-          : (account.accountName ?? account.email!);
-      lines.push(`account: ${label}`);
-    }
     if (account.planName !== undefined || account.planTitle !== undefined) {
       lines.push(
         `plan: ${account.planName ?? "unknown"}${account.planTitle ? ` (${account.planTitle})` : ""}`,
@@ -85,8 +105,6 @@ export function cliStatusLine(s: CliStatus = cliStatus()): string {
     }
     if (account.keyScope) lines.push(`key scope: ${account.keyScope}`);
     if (account.accessScope) lines.push(`access scope: ${account.accessScope}`);
-    if (account.workspace) lines.push(`workspace: ${account.workspace}`);
-    if (account.organization) lines.push(`organization: ${account.organization}`);
   }
   if (s.usageNotice) lines.push(`usage notice: ${s.usageNotice}`);
   if (s.lastRetirement?.length) lines.push(`last retirement: ${s.lastRetirement.join(", ")}`);
@@ -148,19 +166,10 @@ export function vibeBudgetWarning(account?: VibeAccountInfo): string | undefined
 export function formatLoginAccountSummary(account?: VibeAccountInfo): string {
   if (!account) return "Signed in. Account details are unavailable in this Pi process yet.";
   const lines: string[] = [];
-  if (account.accountName || account.email) {
-    const label =
-      account.accountName && account.email
-        ? `${account.accountName} (${account.email})`
-        : (account.accountName ?? account.email!);
-    lines.push(`account: ${label}`);
-  }
   if (account.planName !== undefined || account.planTitle !== undefined) {
     lines.push(`plan: ${account.planName ?? "unknown"}${account.planTitle ? ` (${account.planTitle})` : ""}${account.planKind ? ` [${account.planKind}]` : ""}`);
   }
   if (account.status) lines.push(`status: ${account.status}`);
-  if (account.workspace) lines.push(`workspace: ${account.workspace}`);
-  if (account.organization) lines.push(`organization: ${account.organization}`);
   if (account.keyScope) lines.push(`key scope: ${account.keyScope}`);
   if (account.accessScope) lines.push(`access scope: ${account.accessScope}`);
   if (account.usagePercentage !== undefined) {

@@ -29,6 +29,7 @@ export type VibeErrorKind =
   | "auth"
   | "image"
   | "refusal"
+  | "local_setup"
   | "signal_kill"
   | "exit"
   | "internal";
@@ -155,6 +156,39 @@ export class VibeInvocationRefusedError extends Error {
   }
 }
 
+/**
+ * The tether's private data folder, which holds each session's Vibe home,
+ * failed core's private-folder check (a symbolic link, a non-folder, or a
+ * folder other users can write, on the path). Core's reason names the folder;
+ * the refusal itself stays fixed in retention.mjs. Retrying cannot help until
+ * the user makes the folder private or points the tether elsewhere.
+ */
+export class VibeDataDirUnsafeError extends Error {
+  readonly reason: string | undefined;
+  constructor(reason: string | undefined) {
+    super(
+      `Mistral Vibe did not start: the tether's private data folder is not safe to use (${reason ?? "a folder on its path is a symbolic link, not a folder, or writable by other users"}). Make that folder private, for example with chmod 700, or set PI_MISTRAL_VIBE_TETHER_DATA_DIR to a private folder. No prompt was sent.`,
+    );
+    this.name = "VibeDataDirUnsafeError";
+    this.reason = reason;
+  }
+}
+
+/**
+ * Rethrow retention.mjs's fixed `unsafe` refusal as a named error carrying
+ * core's own reason (PrivateRootError.reason), found on the cause chain.
+ * Any other error passes through unchanged.
+ */
+export function nameUnsafeDataDir(error: unknown): unknown {
+  if (!error || (error as { code?: unknown }).code !== "unsafe") return error;
+  let reason: string | undefined;
+  for (let cause = (error as { cause?: unknown }).cause; cause && typeof cause === "object"; cause = (cause as { cause?: unknown }).cause) {
+    const r = (cause as { reason?: unknown }).reason;
+    if ((cause as { name?: unknown }).name === "PrivateRootError" && typeof r === "string" && r) { reason = r; break; }
+  }
+  return new VibeDataDirUnsafeError(reason);
+}
+
 export class VibeProcessExitError extends Error {
   readonly exitCode: number | null;
   readonly signal: NodeJS.Signals | null;
@@ -219,6 +253,9 @@ export function classifyVibeError(error: unknown): ClassifiedVibeError {
   }
   if (error instanceof VibeInvocationRefusedError) {
     return { kind: "refusal", message: error.message, retryable: false };
+  }
+  if (error instanceof VibeDataDirUnsafeError) {
+    return { kind: "local_setup", message: error.message, retryable: false };
   }
   // Typed process exit wins over every text pattern.
   if (error instanceof VibeProcessExitError) {
@@ -325,6 +362,7 @@ export function classifyVibeError(error: unknown): ClassifiedVibeError {
 export function formatVibeError(error: unknown): string {
   if (error instanceof VibeCompactionStoppedError) return sanitizeUntrustedDiagnostic(error.message);
   if (error instanceof VibeInvocationRefusedError) return sanitizeUntrustedDiagnostic(error.message);
+  if (error instanceof VibeDataDirUnsafeError) return sanitizeUntrustedDiagnostic(error.message);
   const classified = classifyVibeError(error);
   switch (classified.kind) {
     case "signal_kill":
@@ -354,6 +392,8 @@ export function formatVibeError(error: unknown): string {
       return withTetherPrefix("Mistral Vibe refused the request", classified.message);
     case "compaction_failed":
       return withTetherPrefix("Mistral Vibe automatic compaction failed", classified.message);
+    case "local_setup":
+      return sanitizeUntrustedDiagnostic(classified.message);
     case "internal":
       if (typeof classified.code === "number") {
         return `Mistral Vibe ACP error (code ${classified.code}): ${sanitizeUntrustedDiagnostic(classified.message)}`;

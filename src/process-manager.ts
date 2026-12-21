@@ -228,10 +228,22 @@ export function spawnVibeAppServer(input: { cwd: string; vibeHome: string; signa
  * Handshake-only process: the same private home and environment, no prompt.
  * Used to ask the build what it advertises before Pi registers models.
  */
-export function spawnAcpProbe(vibeHome: string, options?: { signal?: AbortSignal }): ChildProcess {
+export function spawnAcpProbe(
+  vibeHome: string,
+  options?: {
+    signal?: AbortSignal;
+    disableMcp?: boolean;
+    disableTools?: boolean;
+    disableSessionLogging?: boolean;
+  },
+): ChildProcess {
   const proc = spawn(resolveCli(), [], {
     cwd: vibeHome,
-    env: cliEnvironment(vibeHome),
+    env: cliEnvironment(vibeHome, process.env, {
+      disableMcp: options?.disableMcp,
+      disableTools: options?.disableTools,
+      disableSessionLogging: options?.disableSessionLogging,
+    }),
     stdio: ["pipe", "pipe", "pipe"],
     signal: options?.signal,
   });

@@ -9,18 +9,20 @@
 
 import { registerApiDispatch } from "pi-tether-core/register";
 import { registerTetherUsage } from "pi-tether-core/usage";
+import { registerAllowanceSurfaces, renderAllowance } from "pi-tether-core/allowance";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { streamViaAcp } from "./src/provider.js";
 import { modelSpecFor, parseCliRequestedThinking, vibeCatalog } from "./src/catalog.js";
-import { createVibeProvider, getActiveCatalogScope, queryVibeCatalog } from "./src/model-discovery.js";
-import { cliStatusLine, formatLoginAccountSummary, recordStatus } from "./src/cli-status.js";
+import { DEFAULT_MISTRAL_API_BASE, createVibeProvider, getActiveCatalogScope, queryVibeCatalog } from "./src/model-discovery.js";
+import { cliStatusLine, formatLoginAccountSummary, recordStatus, cliStatus } from "./src/cli-status.js";
 import { LOGIN_WIDGET_KEY, runVibeLogin } from "./src/vibe-login.js";
 import { addStartupNotice, takeStartupNotices } from "./src/startup-notices.js";
 import { killAllProcesses, validateCliPresence } from "./src/process-manager.js";
 import { stopHandoffBroker } from "./src/handoff-broker.js";
 import { cleanupRuntimeDir } from "./src/runtime-dir.js";
-import { queryVibeAccountStatus, retireAllCliProcesses } from "./src/cli-process.js";
+import { getActiveRetentionPi, queryVibeAccountStatus, retireAllCliProcesses, setActiveRetentionPi } from "./src/cli-process.js";
 import { rewriteOverflowMessage } from "./src/overflow.js";
+import { createVibeAllowance } from "./src/allowance.js";
 
 import { PROVIDER_ID } from "./src/event-bridge.js";
 import { DISCLOSURE_ENTRY_TYPE, rememberDisclosure, strictTransport } from "./src/degradations.js";
@@ -61,7 +63,7 @@ function notifyPi(
 export default function (pi: ExtensionAPI) {
   // Journal/flattrace turn emission belongs to the shared core; the tether's
   // provider bridge supplies the normalized evidence at the output boundary.
-  registerTetherUsage(pi, PROVIDER_ID);
+  const tetherUsage = registerTetherUsage(pi, PROVIDER_ID);
   let notify: (message: string) => void = (message) => notifyPi(undefined, message);
   let recordDisclosure: ((entry: any) => void) | undefined;
   let activePiSessionId: string | undefined;
@@ -69,6 +71,13 @@ export default function (pi: ExtensionAPI) {
   let activeLoginAbort: AbortController | undefined;
   let activeNativeSurface: NativeSearchSurface | undefined;
   let activeModelRegistry: { refresh?: (opts: any) => Promise<any> } | undefined;
+  const allowance =
+    (pi as any)?.events && typeof (pi as any).events.on === "function"
+      ? createVibeAllowance(pi as any, {
+          sessionId: () => activePiSessionId,
+          endpoint: () => getActiveCatalogScope()?.endpoint ?? DEFAULT_MISTRAL_API_BASE,
+        })
+      : undefined;
   const triggerScopeRefresh = async (signal?: AbortSignal) => {
     const refresh = activeModelRegistry?.refresh;
     if (typeof refresh === "function") {
@@ -96,6 +105,16 @@ export default function (pi: ExtensionAPI) {
   }
 
   pi.on("session_start", (_event, ctx) => {
+    // Vendor sessions opened from now on are joined in this Pi session's
+    // journal; core refuses the append if the owner has moved on.
+    setActiveRetentionPi({
+      appendEntry: (type: string, data: unknown) => pi.appendEntry(type, data),
+      sessionManager: ctx.sessionManager as any,
+    });
+    allowance?.invalidate();
+    // The legacy account readout belongs to the previous Pi session's lane;
+    // never carry it into the new session's status.
+    recordStatus({ account: undefined });
     activeModelRegistry = (ctx as any)?.modelRegistry;
     activeStatusAbort?.abort();
     activeLoginAbort?.abort();
@@ -172,6 +191,36 @@ export default function (pi: ExtensionAPI) {
     options?: Parameters<typeof streamViaAcp>[2],
   ) => {
     for (const message of takeStartupNotices()) notify(message);
+    // Pin provider-fact recording to this stream's initiation: the core
+    // request captures the initiating session manager, leaf and revision
+    // now, so a branch move during the prompt or a session replacement
+    // during setup makes its record() refuse instead of appending the
+    // retry fact to the new branch or the replaced session. The request
+    // is finished exactly once when the stream settles, so no begun
+    // request is left open in the journal or the trace. A stream Pi
+    // initiated for a session other than the active one is refused at
+    // initiation: the recorder's pin can only name the active session,
+    // so its facts could never belong to the initiating one.
+    const mismatchedInitiator =
+      options?.sessionId !== undefined &&
+      activePiSessionId !== undefined &&
+      options.sessionId !== activePiSessionId;
+    const request = mismatchedInitiator
+      ? undefined
+      : tetherUsage.beginRequest({ model: model.id });
+    // The vendor-session join belongs to the session active when this stream
+    // started; CliProcess refuses it if that surface is no longer active.
+    const retentionPi = mismatchedInitiator ? undefined : getActiveRetentionPi();
+    const recordFact = (event: string, data: unknown): unknown =>
+      request ? request.record(event, data) : { journal: "failed", trace: "failed" };
+    const finishRequest = (outcome: "success" | "error" | "aborted" | "unknown"): void => {
+      if (!request) return;
+      try {
+        request.finish({ outcome });
+      } catch {
+        /* a finish fault must not break the stream's own completion */
+      }
+    };
     const isActiveSession =
       options?.sessionId !== undefined &&
       (activePiSessionId === undefined || options.sessionId === activePiSessionId);
@@ -183,18 +232,40 @@ export default function (pi: ExtensionAPI) {
       spec !== undefined &&
       spec.effortLevelsKnown !== false &&
       (spec.effortLevels as readonly string[]).includes("off");
-    return streamViaAcp(model, context, {
-      ...options,
-      ...(passOff ? { reasoning: "off" as any } : {}),
-      requestedThinkingLevel: isActiveSession ? cliRequestedThinking : undefined,
-      notify,
-      recordDisclosure,
-      reportingSessionId: options?.sessionId ?? activePiSessionId,
-      nativeSearch: activeNativeSurface,
-      verifyScope: true,
-      expectedScope: getActiveCatalogScope(),
-      onScopeMismatch: triggerScopeRefresh,
-    });
+    let stream: ReturnType<typeof streamViaAcp>;
+    try {
+      const createStream = () =>
+        streamViaAcp(model, context, {
+          ...options,
+          ...(passOff ? { reasoning: "off" as any } : {}),
+          requestedThinkingLevel: isActiveSession ? cliRequestedThinking : undefined,
+          notify,
+          recordDisclosure,
+          reportingSessionId: options?.sessionId ?? activePiSessionId,
+          nativeSearch: activeNativeSurface,
+          verifyScope: true,
+          expectedScope: getActiveCatalogScope(),
+          onScopeMismatch: triggerScopeRefresh,
+          recordFact,
+          ...(retentionPi ? { retentionPi } : {}),
+        });
+      stream = request ? request.run(createStream) : createStream();
+    } catch (error) {
+      finishRequest("error");
+      throw error;
+    }
+    if (stream && typeof stream.result === "function") {
+      stream.result().then(
+        (message) => {
+          const reason = (message as any)?.stopReason;
+          finishRequest(reason === "error" ? "error" : reason === "aborted" ? "aborted" : "success");
+        },
+        () => finishRequest("error"),
+      );
+    } else {
+      finishRequest("unknown");
+    }
+    return stream;
   };
 
   // Pi's provider catalog and its legacy api dispatch are separate
@@ -256,6 +327,31 @@ export default function (pi: ExtensionAPI) {
             return;
           }
           ctx.ui.notify(`pi-mistral-vibe-tether: Mistral Vibe catalog refreshed (${vibeCatalog().length} models).`, "info");
+          return;
+        }
+        if (allowance) {
+          const answer = await allowance.read(true, controller.signal);
+          const result = answer.results.find((entry) => entry.target.provider === PROVIDER_ID);
+          if (!result) throw new Error("allowance reader returned no result");
+          if (result.lastAttempt?.outcome === "cancelled") throw new Error("Request aborted");
+          if (
+            result.lastAttempt?.outcome === "unavailable" &&
+            result.lastAttempt.reason === "logged_out"
+          ) {
+            const suffix = vibeCatalog().length === 0 ? " No Mistral Vibe models are available until you sign in." : "";
+            ctx.ui.notify(`pi-mistral-vibe-tether: Mistral Vibe is not signed in. Run /vibe-login to sign in.${suffix}`, "error");
+            return;
+          }
+          const findings = result.findings;
+          const level = findings.some((finding) =>
+            ["refresh-failed", "stale", "unbound", "uncertain", "unknown"].includes(finding.code),
+          )
+            ? "warning"
+            : "info";
+          // Allowance is rendered only from the scoped reader result. The
+          // legacy status line contributes client/model context, never a
+          // budget or account readout from another session's lane.
+          ctx.ui.notify(`${renderAllowance(result)}\n${cliStatusLine({ ...cliStatus(), account: undefined })}`, level);
           return;
         }
         await queryVibeAccountStatus({ signal: controller.signal });
@@ -347,6 +443,7 @@ export default function (pi: ExtensionAPI) {
           }
         }
         if (result.status === "completed" || (result.status === "cancelled" && result.persisted === true)) {
+          allowance?.invalidate();
           // Sign-in succeeded: force the catalog refresh so the just-saved
           // credential is picked up. A failed refresh reports whether
           // verified models remain for this account.
@@ -399,6 +496,7 @@ export default function (pi: ExtensionAPI) {
 
   const retire = async (event: { type: string }) => {
     activeStatusAbort?.abort();
+    allowance?.invalidate();
     await retireAllCliProcesses(event.type);
   };
   pi.on("session_start", async (event: { type: string }) => {
@@ -420,10 +518,14 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_compact", retire);
   pi.on("session_tree", retire);
   pi.on("session_shutdown", async (event: { type: string }) => {
+    setActiveRetentionPi(undefined);
     activeStatusAbort?.abort();
     activeLoginAbort?.abort();
-    await retire(event);
+    allowance?.invalidate();
+    await retireAllCliProcesses(event.type);
     await killAllProcesses();
     await stopHandoffBroker();
   });
+  // Shared allowance surfaces are claimed as the last synchronous factory step.
+  registerAllowanceSurfaces(pi as any);
 }

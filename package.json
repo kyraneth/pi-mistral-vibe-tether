@@ -1,6 +1,6 @@
 {
   "name": "pi-mistral-vibe-tether",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "description": "Use your Mistral Vibe subscription in Pi through the official Vibe client; Pi runs your tools and keeps your history, with Pi's system prompt preserved, plus the client's own guidance and tether instructions.",
   "piTether": {
     "prompt": "exact",
@@ -12,6 +12,17 @@
       "client-guidance",
       "tether-note"
     ]
+  },
+  "piTetherRetention": {
+    "schema": "pi-tether-retention/v1",
+    "provider": "mistral-vibe",
+    "entry": "./src/retention.mjs#descriptor"
+  },
+  "exports": {
+    ".": "./index.ts",
+    "./index.ts": "./index.ts",
+    "./retention": "./src/retention.mjs",
+    "./package.json": "./package.json"
   },
   "main": "index.ts",
   "keywords": [
@@ -44,7 +55,7 @@
   },
   "dependencies": {
     "cross-spawn": "^7.0.6",
-    "pi-tether-core": "0.1.4"
+    "pi-tether-core": "0.1.6"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "1.5.0",
@@ -67,6 +78,8 @@
   "files": [
     "index.ts",
     "src/",
+    "src/retention.mjs",
+    "src/retention.d.mts",
     "README.md",
     "SOURCE.md",
     "CHANGELOG.md",

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.8
+
+- Read the Vibe allowance through pi-tether-core 0.1.6. `/vibe-status`, `/tether-usage` and the read-only `provider_allowance` tool report the percentage used and the reset time exactly as Vibe sends them. During a session the reading comes from that session's own Vibe connection; otherwise from a short check that runs no model. Missing values stay unknown, never zero, and Vibe's account and identity details are never recorded.
+- Record why Vibe retried a request (rate limit, server error, timeout, connection or unknown) against the Pi session that started it.
+- Keep each session's Vibe home in a private folder under `~/.local/share/mistral-vibe-tether` (or `$XDG_DATA_HOME/mistral-vibe-tether`), and journal which Vibe conversation served which Pi session. Vibe's conversation files stay after the session ends; the tether never deletes them. Allowance checks outside a session share one home.
+- Price Vibe turns completely. Vibe never reports cache writes and Mistral does not charge for them, so the tether declares that term zero-rated; the cost no longer shows as partial for it. A turn that misses another counter shows a flagged lower bound instead of no total.
+- If the private data folder, or a folder above it, can be written by other users, the turn now stops with a message naming the folder and the fix (make it private, or set `PI_MISTRAL_VIBE_TETHER_DATA_DIR`) instead of a bare `unsafe`. Nothing is retried and no Vibe process starts.
+- Require pi-tether-core 0.1.6.
+
 ## 0.1.7
 
 - Recognize Vibe 3.2.7's prompt usage as per-turn deltas, like 3.2.0 and 3.2.4, so it is recorded as verified instead of flagged. Vibe 3.2.7 keeps 3.2.4's usage computation and `usage_update` fields unchanged.

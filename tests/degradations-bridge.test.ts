@@ -1041,11 +1041,12 @@ describe("cumulative usage from usage_update _meta", () => {
       _meta: { promptTokens: 22, completionTokens: 3, cachedTokens: 4 },
     });
     expect(listed.getOutput().usage.cost.total).toBeGreaterThan(0);
+    // Only the declared zero-rated term is priced; it never makes a total.
     expect(unlisted.getOutput().usage.cost).toMatchObject({
       input: null,
       output: null,
       cacheRead: null,
-      cacheWrite: null,
+      cacheWrite: 0,
       total: null,
     });
   });

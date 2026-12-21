@@ -167,6 +167,9 @@ export class AcpClient {
     if (this.options.disableDump === true) return true;
     if (message !== null && typeof message === "object") {
       const msg = message as Record<string, any>;
+      // Retry notices carry vendor detail prose; the recorded fact is
+      // category-only, so the raw frame never reaches the debug dump.
+      if (msg.method === "_session/retrying") return true;
       if (isSensitiveAcpMethod(msg.method)) {
         if (dir === "in" && msg.id !== undefined && msg.id !== null) {
           this.suppressedDumpIds.add(Number(msg.id));

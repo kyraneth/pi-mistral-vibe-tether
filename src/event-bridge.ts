@@ -22,11 +22,21 @@ import { sanitizeUntrustedDiagnostic } from "./errors.js";
 
 export const PROVIDER_ID = "mistral-vibe";
 
+/** Terms Vibe never counts and Mistral never charges (see publishUsage). */
+const VIBE_ZERO_RATED = ["cacheWrite"] as const;
+
 /** Session-cumulative token counters as the ACP prompt terminal reports them. */
 export interface CumulativeUsageSnapshot {
   inputTokens: number;
   outputTokens: number;
   cachedReadTokens: number;
+  /**
+   * Highest session-cumulative `totalTokens` observed from a total-only
+   * terminal, when one was reported. Carried only by watermark snapshots;
+   * never derived from the split counters, and absent (not zero) until a
+   * total-only cumulative observation exists.
+   */
+  totalTokens?: number | null;
 }
 
 /** Counters exactly as the transport reported them; null means not reported. */
@@ -95,9 +105,14 @@ export function createSessionUsageWatermark(
     outputTokens: initial?.outputTokens ?? 0,
     cachedReadTokens: initial?.cachedReadTokens ?? 0,
   };
+  let currentTotalTokens: number | null = finite(initial?.totalTokens)
+    ? initial.totalTokens
+    : null;
   return {
     current(): CumulativeUsageSnapshot {
-      return { ...currentState };
+      return currentTotalTokens === null
+        ? { ...currentState }
+        : { ...currentState, totalTokens: currentTotalTokens };
     },
     advance(next: CumulativeUsageSnapshot): void {
       currentState = {
@@ -105,6 +120,9 @@ export function createSessionUsageWatermark(
         outputTokens: Math.max(currentState.outputTokens, next.outputTokens),
         cachedReadTokens: Math.max(currentState.cachedReadTokens, next.cachedReadTokens),
       };
+      if (finite(next.totalTokens)) {
+        currentTotalTokens = Math.max(currentTotalTokens ?? next.totalTokens, next.totalTokens);
+      }
     },
   };
 }
@@ -445,6 +463,15 @@ export function createEventBridge(
   let spendReason: string | null = null;
   let observedTerminal: UsageObservation | null = null;
   let observedMeta: UsageObservation | null = null;
+  /**
+   * Raw total-only terminal kept separately from attributed spend. A lone
+   * reported total must never replace supported per-episode deltas (or
+   * their price); under the cumulative convention it is attributed only
+   * as the change from the tracked cumulative total (or the whole total
+   * at a zero baseline), and under the per-turn convention as this
+   * turn's own total.
+   */
+  let totalOnlyTerminal: UsageObservation | null = null;
   let lastMetaCounters: TransportUsageCounters | null = null;
   const ambiguousSnapshots: Array<
     UsageObservation & { source: "prompt-result" | "usage_update._meta" }
@@ -455,6 +482,10 @@ export function createEventBridge(
       : (options?.previousUsage ?? ZERO_USAGE)),
   };
   let latestCumulative: CumulativeUsageSnapshot = { ...turnBaseline };
+  /** Highest cumulative total observed on this session so far, if any. */
+  let latestTotalTokens: number | null = finite(turnBaseline.totalTokens)
+    ? turnBaseline.totalTokens
+    : null;
   const costStatus = resolveCostStatus(model as any);
   const costKnown = costStatus.costKnown;
   const costBasis = costStatus.costBasis;
@@ -525,6 +556,8 @@ export function createEventBridge(
   }
 
   function estimateUsageCost(): TetherUsageInput["cost"] | undefined {
+    // cacheWrite stays null here; the zeroRated declaration in
+    // publishUsage is what makes core price it at 0.
     if (!spendAttribution || !costKnown || !model.cost) return undefined;
     const rates = model.cost as any;
     const price = (tokens: number | null, perMillion: unknown): number | null =>
@@ -552,6 +585,14 @@ export function createEventBridge(
 
   function publishUsage(): void {
     applyTetherUsage(output, {
+      // Vibe never reports a cache-write counter, and Mistral, which bills
+      // every model Vibe serves here, has no cache-write charge: its price
+      // table lists only Input, Cached input and Output
+      // (https://docs.mistral.ai/inference/pricing, read 2026-12-15; see
+      // MISTRAL_LIST_COSTS in catalog.ts). Declared explicitly, never
+      // inferred from the catalog's zero rate: core prices the term at
+      // exactly 0 and keeps the counter null.
+      zeroRated: VIBE_ZERO_RATED,
       ...(spendAttribution ?? {}),
       contextTokens: lastStepUsed ?? null,
       totalTokens: spendAttribution?.totalTokens ?? null,
@@ -569,6 +610,7 @@ export function createEventBridge(
         baseline: { ...turnBaseline },
         terminal: observedTerminal,
         meta: observedMeta,
+        ...(totalOnlyTerminal ? { totalOnlyTerminal } : {}),
         ...(ambiguousSnapshots.length ? { ambiguous: [...ambiguousSnapshots] } : {}),
       },
       cost: estimateUsageCost(),
@@ -666,8 +708,113 @@ export function createEventBridge(
         ? corroborateTerminal(cooked, !lifted)
         : { counters: cooked, observation: {} };
     const delta = deltaUsage(corroboration.counters, turnBaseline);
-    if (!delta.present) return;
-    latestCumulative = delta.nextCumulative;
+    if (!delta.present) {
+      // No spend counters, but a reported total is still evidence: never
+      // drop it silently, and never price it (the split stays null). How
+      // it may be attributed depends on the qualified convention:
+      // - cumulative: the reported total is a session-cumulative
+      //   snapshot. Attributed only as the change from the cumulative
+      //   total tracked on the shared watermark, or as the whole total
+      //   when it is the sole evidence at a zero baseline (cumulative
+      //   and episode totals then coincide). Unsupported cases stay in
+      //   reconciliation, never erasing supported deltas.
+      // - per-turn (verified 3.2.0, and an unqualified build read with
+      //   assumed 3.2.0 semantics): the reported total is already this
+      //   turn's delta, so it is attributed as episode spend at any
+      //   baseline, flagged, with the split left null.
+      // A cumulative observation advances the watermark's tracked total
+      // either way, so a later turn cannot treat a post-spend baseline
+      // as zero and re-charge the earlier cumulative total.
+      if (source === "prompt-result" && reported.totalTokens !== null) {
+        const reportedTotal = reported.totalTokens;
+        const baselineIsZero =
+          turnBaseline.inputTokens === 0 &&
+          turnBaseline.outputTokens === 0 &&
+          turnBaseline.cachedReadTokens === 0;
+        const hasOtherEvidence =
+          spendAttribution !== null ||
+          observedMeta !== null ||
+          observedTerminal !== null ||
+          ambiguousSnapshots.length > 0;
+        const perTurn = usageAssumedPerTurn || usageFormat === "per_turn_delta";
+        let attributedTotal: number | null = null;
+        let attributionReason: string | null = null;
+        if (!hasOtherEvidence && perTurn) {
+          attributedTotal = reportedTotal;
+          attributionReason = `${delta.reason}; lone per-turn total attributed as episode spend, split unknown`;
+        } else if (!hasOtherEvidence && !perTurn) {
+          if (latestTotalTokens !== null) {
+            if (reportedTotal >= latestTotalTokens) {
+              attributedTotal = reportedTotal - latestTotalTokens;
+              attributionReason = `${delta.reason}; lone cumulative total attributed as the change since the previous cumulative total, split unknown`;
+            } else {
+              attributionReason = `${delta.reason}; reported total moved below the previous cumulative total, retained separately and not attributed as episode spend`;
+            }
+          } else if (baselineIsZero) {
+            attributedTotal = reportedTotal;
+            attributionReason = `${delta.reason}; lone cumulative total attributed as episode spend at a zero baseline, split unknown`;
+          }
+        }
+        const observation: UsageObservation = {
+          raw: reported,
+          baseline: { ...turnBaseline },
+          attributed: attributedTotal !== null,
+          reason:
+            attributionReason ??
+            `${delta.reason}; reported total retained separately, not attributed as episode spend`,
+          ...(perTurn && usageAssumedPerTurn && attributedTotal !== null
+            ? { interpretedAs: ASSUMED_PER_TURN_INTERPRETATION }
+            : {}),
+        };
+        totalOnlyTerminal = observation;
+        if (!perTurn) {
+          latestTotalTokens = Math.max(latestTotalTokens ?? reportedTotal, reportedTotal);
+          latestCumulative = {
+            ...latestCumulative,
+            totalTokens: latestTotalTokens,
+          };
+          if (options?.watermark) options.watermark.advance(latestCumulative);
+        }
+        if (attributedTotal !== null) {
+          observedTerminal = observation;
+          spendAttribution = {
+            input: null,
+            output: null,
+            cacheRead: null,
+            totalTokens: attributedTotal,
+          };
+          spendReason = observation.reason;
+        }
+        syncUsageReport();
+      }
+      return;
+    }
+    // Keep a tracked cumulative total fresh across ordinary cumulative
+    // terminals: a reported total is itself cumulative evidence, and
+    // when a total is already tracked the reported split counters
+    // (input + output, the same sum `deltaUsage` reports as the
+    // cumulative total) are its current value. Without this a later
+    // total-only delta would be measured from a stale total and
+    // re-charge the intervening split-counter spend.
+    if (usageFormat === "cumulative") {
+      if (finite(reported.totalTokens)) {
+        latestTotalTokens = Math.max(latestTotalTokens ?? reported.totalTokens, reported.totalTokens);
+      } else if (
+        latestTotalTokens !== null &&
+        !delta.ambiguous &&
+        finite(corroboration.counters.inputTokens) &&
+        finite(corroboration.counters.outputTokens)
+      ) {
+        latestTotalTokens = Math.max(
+          latestTotalTokens,
+          corroboration.counters.inputTokens + corroboration.counters.outputTokens,
+        );
+      }
+    }
+    latestCumulative = {
+      ...delta.nextCumulative,
+      ...(latestTotalTokens !== null ? { totalTokens: latestTotalTokens } : {}),
+    };
     if (options?.watermark) options.watermark.advance(latestCumulative);
     const observation: UsageObservation = {
       raw: reported,
@@ -727,7 +874,8 @@ export function createEventBridge(
               input: estimated.input,
               output: estimated.output,
               cacheRead: estimated.cacheRead,
-              cacheWrite: estimated.cacheWrite,
+              // Matches core's record: the declared term is priced at 0.
+              cacheWrite: VIBE_ZERO_RATED.includes("cacheWrite") ? 0 : estimated.cacheWrite,
               total: estimated.total,
             }
           : null,

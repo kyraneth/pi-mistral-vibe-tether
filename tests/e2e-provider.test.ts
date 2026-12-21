@@ -35,7 +35,7 @@ import {
   replayPiMessages,
 } from "../src/pi-context.js";
 import { AcpRpcError } from "../src/acp-client.js";
-import { VibeInvocationRefusedError, classifyVibeError, formatVibeError, sanitizeUntrustedDiagnostic } from "../src/errors.js";
+import { VibeDataDirUnsafeError, VibeInvocationRefusedError, classifyVibeError, formatVibeError, sanitizeUntrustedDiagnostic } from "../src/errors.js";
 import { findVibeInvocations } from "../src/vibe-invocations.js";
 import {
   cliStatus,
@@ -402,7 +402,7 @@ async function handlePrompt(id, params) {
     send({ jsonrpc: "2.0", id, result: { stopReason: "end_turn", usage: usageFor() } });
     return;
   }
-  if (scenario === "tool") {
+  if (scenario === "tool" || scenario === "tool-retry") {
     // Ask permission for the Pi tool, then call it through the real MCP server.
     sendUpdate({ sessionUpdate: "tool_call", toolCallId: "call-1", _meta: { tool_name: "mcp_pi.read" } });
     const ans = await serverRequest("session/request_permission", {
@@ -421,6 +421,9 @@ async function handlePrompt(id, params) {
       log({ dir: "mcp-result", result });
       const t = result && Array.isArray(result.content) ? result.content.map((c) => c.text || "").join("") : "";
       text = "tool result: " + t;
+    }
+    if (scenario === "tool-retry") {
+      send({ jsonrpc: "2.0", method: "_session/retrying", params: { sessionId, category: "server_error", detail: "after tool" } });
     }
     sendUpdate({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
     send({ jsonrpc: "2.0", id, result: { stopReason: "end_turn", usage: usageFor() } });
@@ -667,7 +670,7 @@ describe("startup notices and cli status", () => {
   it("records and renders status, including account detail when present", () => {
     recordStatus({ binary: "/bin/vibe-acp", agentVersion: "3.1.5", agentName: "pi", offeredModels: ["m1"] });
     recordStatus({
-      account: { planName: "Vibe EDU", planTitle: "Vibe Education", usagePercentage: 42, resetAt: "2026-12-01", paygEnabled: false, keyScope: "vibe:read", accessScope: "full", workspace: "ws", organization: "org" },
+      account: { planName: "Vibe EDU", planTitle: "Vibe Education", usagePercentage: 42, resetAt: "2026-12-01", paygEnabled: false, keyScope: "vibe:read", accessScope: "full" },
     });
     const s = cliStatus();
     expect(s.agentVersion).toBe("3.1.5");
@@ -720,6 +723,102 @@ describe("isAuthorizedPiTool", () => {
 /* ================================================================== */
 /* Ten end-to-end scenarios over the fake ACP                          */
 /* ================================================================== */
+
+describe("private data folder refusal", () => {
+  it("names the unsafe data folder and the fix instead of a bare 'unsafe', and starts no Vibe", async () => {
+    writeHostLogin();
+    const fake = installFakeAcp("chat");
+    // A data home other users can write: core's private-root walk refuses it.
+    const base = mkdtempSync(join(tmpdir(), "gw-data-"));
+    tempDirs.push(base);
+    const dataHome = join(base, "data");
+    mkdirSync(dataHome);
+    chmodSync(dataHome, 0o775);
+    const savedOverride = process.env.PI_MISTRAL_VIBE_TETHER_DATA_DIR;
+    const savedXdg = process.env.XDG_DATA_HOME;
+    delete process.env.PI_MISTRAL_VIBE_TETHER_DATA_DIR;
+    process.env.XDG_DATA_HOME = dataHome;
+    try {
+      const msg: any = await runTurn(MODEL, {
+        messages: [{ role: "user", content: "hello", timestamp: Date.now() }],
+        tools: [],
+      }, { sessionId: "e2e-unsafe-data" });
+      expect(msg.stopReason).toBe("error");
+      expect(msg.errorMessage).not.toBe("unsafe");
+      expect(msg.errorMessage).toContain("private data folder is not safe to use");
+      expect(msg.errorMessage).toContain("is writable by other users");
+      expect(msg.errorMessage).toContain("chmod 700");
+      expect(msg.errorMessage).toContain("PI_MISTRAL_VIBE_TETHER_DATA_DIR");
+      expect(classifyVibeError(new VibeDataDirUnsafeError("x"))).toMatchObject({ kind: "local_setup", retryable: false });
+      // Refused before any Vibe process started.
+      expect(existsSync(fake.log) ? readFileSync(fake.log, "utf8").trim() : "").toBe("");
+    } finally {
+      if (savedOverride === undefined) delete process.env.PI_MISTRAL_VIBE_TETHER_DATA_DIR;
+      else process.env.PI_MISTRAL_VIBE_TETHER_DATA_DIR = savedOverride;
+      if (savedXdg === undefined) delete process.env.XDG_DATA_HOME;
+      else process.env.XDG_DATA_HOME = savedXdg;
+    }
+  });
+});
+
+describe("private data folder refusal on verified turns and account checks", () => {
+  function unsafeDataHome(): () => void {
+    const base = mkdtempSync(join(tmpdir(), "gw-data-"));
+    tempDirs.push(base);
+    const dataHome = join(base, "data");
+    mkdirSync(dataHome);
+    chmodSync(dataHome, 0o775);
+    const savedOverride = process.env.PI_MISTRAL_VIBE_TETHER_DATA_DIR;
+    const savedXdg = process.env.XDG_DATA_HOME;
+    delete process.env.PI_MISTRAL_VIBE_TETHER_DATA_DIR;
+    process.env.XDG_DATA_HOME = dataHome;
+    return () => {
+      if (savedOverride === undefined) delete process.env.PI_MISTRAL_VIBE_TETHER_DATA_DIR;
+      else process.env.PI_MISTRAL_VIBE_TETHER_DATA_DIR = savedOverride;
+      if (savedXdg === undefined) delete process.env.XDG_DATA_HOME;
+      else process.env.XDG_DATA_HOME = savedXdg;
+    };
+  }
+
+  it("keeps the named refusal on a scope-verified turn and starts no vibe-app-server account check", async () => {
+    writeHostLogin();
+    const fake = installFakeAcp("chat");
+    const dir = freshDir("t-unsafe-app-");
+    const appLog = join(dir, "frames.jsonl");
+    writeFileSync(appLog, "");
+    installFakeAppServer(appServerScript({ logPath: appLog, signedIn: true, models: [] }));
+    const scope = { endpoint: "https://api.mistral.ai/v1", accountId: "acct-default", workspaceId: "ws-default", organizationId: "org-default" };
+    const restore = unsafeDataHome();
+    try {
+      const msg: any = await runTurn(MODEL, {
+        messages: [{ role: "user", content: "hello", timestamp: Date.now() }],
+        tools: [],
+      }, { sessionId: "e2e-unsafe-verified", verifyScope: true, expectedScope: scope });
+      expect(msg.stopReason).toBe("error");
+      expect(msg.errorMessage).toContain("private data folder is not safe to use");
+      expect(msg.errorMessage).toContain("is writable by other users");
+      expect(msg.errorMessage).not.toContain("Could not verify the signed-in Mistral Vibe account");
+      // Neither Vibe process ran: no ACP frames, no app-server frames.
+      expect(existsSync(fake.log) ? readFileSync(fake.log, "utf8").trim() : "").toBe("");
+      expect(readFileSync(appLog, "utf8").trim()).toBe("");
+    } finally {
+      restore();
+    }
+  }, 30_000);
+
+  it("names the unsafe folder on a sessionless account check", async () => {
+    writeHostLogin();
+    const fake = installFakeAcp("chat");
+    const restore = unsafeDataHome();
+    try {
+      await expect(queryVibeAccountStatus()).rejects.toBeInstanceOf(VibeDataDirUnsafeError);
+      await expect(queryVibeAccountStatus()).rejects.toThrow(/writable by other users.*chmod 700/);
+      expect(existsSync(fake.log) ? readFileSync(fake.log, "utf8").trim() : "").toBe("");
+    } finally {
+      restore();
+    }
+  });
+});
 
 describe("scenario 1: ordinary chat turn", () => {
   it("stages the exact prompt, discloses overhead once per session, and reports a per-turn usage delta", async () => {
@@ -775,6 +874,43 @@ describe("scenario 1: ordinary chat turn", () => {
 });
 
 describe("scenario 2: multi-step Pi tool call through the real MCP server", () => {
+  it("records a retry after the tool result with the continuation's own pinned recorder", async () => {
+    writeHostLogin();
+    installFakeAcp("tool-retry");
+    const sessionId = "e2e-tool-retry";
+    const first: Array<[string, unknown]> = [];
+    const second: Array<[string, unknown]> = [];
+    const context1 = {
+      systemPrompt: "sys",
+      messages: [{ role: "user", content: "read sample.txt", timestamp: Date.now() }],
+      tools: [READ_TOOL],
+    };
+    const msg1: any = await runTurn(MODEL, context1, {
+      sessionId,
+      recordFact: (event: string, data: unknown) => first.push([event, data]),
+    } as any);
+    expect(msg1.stopReason).toBe("toolUse");
+    const toolCall = msg1.content.find((b: any) => b.type === "toolCall");
+    const toolResult: any = {
+      role: "toolResult",
+      toolCallId: toolCall.id,
+      toolName: "read",
+      isError: false,
+      content: [{ type: "text", text: "file contents here" }],
+      timestamp: Date.now(),
+    };
+    const msg2: any = await runTurn(
+      MODEL,
+      { systemPrompt: "sys", messages: [...context1.messages, msg1, toolResult], tools: [READ_TOOL] },
+      { sessionId, recordFact: (event: string, data: unknown) => second.push([event, data]) } as any,
+    );
+    expect(msg2.stopReason).toBe("stop");
+    // The first episode's request has finished; the retry Vibe reports after
+    // the tool result belongs to the continuation that is now in flight.
+    expect(first.filter(([event]) => event === "pi.provider.retry")).toHaveLength(0);
+    expect(second.filter(([event]) => event === "pi.provider.retry")).toHaveLength(1);
+  });
+
   it("surfaces a Pi tool call backed by the live broker and continues the same turn", async () => {
     writeHostLogin();
     const fake = installFakeAcp("tool");
@@ -891,7 +1027,8 @@ describe("scenario 4: large Pi tool result spill", () => {
     expect(getCliProcess(sessionId2)).toBeUndefined();
     expect(activeCliProcessCount()).toBe(0);
     expect(strictRoot).toBeTruthy();
-    expect(existsSync(strictRoot)).toBe(false);
+    // Retired stores are retained; only the login link is unlinked.
+    expect(existsSync(strictRoot)).toBe(true);
     expect(hs.ledger.some((e) => e.key === "vibe-tool-result-spill" && (e as any).surface === "screen")).toBe(true);
     delete process.env[STRICT_ENV];
   }, 60_000);
@@ -1252,8 +1389,9 @@ describe("scenario 10: account and budget readout without reading credentials", 
     expect(info.paygEnabled).toBe(false);
     expect(info.keyScope).toBe("vibe:read");
     expect(info.accessScope).toBe("full");
-    expect(info.workspace).toBe("workspace-1");
-    expect(info.organization).toBe("org-1");
+    // Identity fields are stripped at ingress.
+    expect(JSON.stringify(info)).not.toContain("workspace-1");
+    expect(JSON.stringify(info)).not.toContain("org-1");
     const line = cliStatusLine();
     expect(line).toContain("Vibe EDU");
     expect(line).toContain("42");
@@ -1651,7 +1789,8 @@ describe("Pass 8A fresh workspace per incarnation", () => {
     expect(observations).toHaveLength(2);
     expect({ sameCwd: observations[0].cwd === observations[1].cwd, priorFile: observations[1].existed }).toEqual({ sameCwd: false, priorFile: false });
     expect(observations[0].vibeHome).not.toBe(observations[1].vibeHome);
-    expect(existsSync(firstRoot)).toBe(false);
+    // The replaced incarnation is retired but retained for retention.
+    expect(existsSync(firstRoot)).toBe(true);
     expect(firstVibeHome).not.toBe((getCliProcess(sessionId) as any)?.vibeHome);
   }, 30_000);
 });
@@ -1856,7 +1995,7 @@ describe("Pass 8B independent audit: required safety behavior", () => {
     expect({ parked: !!getCliProcess(sessionId), spillReason: h.ledger.some((e) => e.key === "vibe-tool-result-spill") }).toEqual({ parked: false, spillReason: true });
     expect(getCliProcess(sessionId)).toBeUndefined();
     expect(activeCliProcessCount()).toBe(0);
-    expect(existsSync(firstRoot)).toBe(false);
+    expect(existsSync(firstRoot)).toBe(true);
   }, 30_000);
   it("restages a genuinely empty workspace and distinct VIBE_HOME for a replacement ACP client", async () => {
     writeHostLogin();
@@ -1930,7 +2069,7 @@ describe("Pass 8B untrusted stderr and ephemeral retirement", () => {
     expect(out.content[0].text).toContain("boom");
     expect(out.content[0].text).not.toMatch(/[\x00-\x1f\x7f]/);
   }, 30_000);
-  it("removes the ephemeral incarnation directory before the stream completes", async () => {
+  it("retains the ephemeral incarnation directory after the stream completes", async () => {
     writeHostLogin();
     const fake = installFakeAcp("chat");
     const out: any = await runTurn(MODEL, { systemPrompt: "sys", tools: [], messages: [{ role: "user", content: "hi", timestamp: Date.now() }] }, { sessionId: undefined, ...harness() });
@@ -1940,8 +2079,8 @@ describe("Pass 8B untrusted stderr and ephemeral retirement", () => {
     expect(sessionNew).toBeDefined();
     const workspace = sessionNew.cwd as string;
     const vibeHome = dirname(workspace);
-    const incarnationRoot = dirname(vibeHome);
-    expect(existsSync(incarnationRoot)).toBe(false);
+    const incarnationRoot = vibeHome;
+    expect(existsSync(incarnationRoot)).toBe(true);
   }, 30_000);
 });
 
@@ -2053,8 +2192,8 @@ describe("usageReport honesty", () => {
   }, 30_000);
 });
 
-describe("crash cleanup removes incarnation tree", () => {
-  it("session-keyed stderr-crash removes incarnationRoot and reports zero live", async () => {
+describe("crash retains the incarnation tree and reports zero live", () => {
+  it("session-keyed stderr-crash retains incarnationRoot and reports zero live", async () => {
     writeHostLogin();
     const fake = installFakeAcp("stderr-crash");
     const out: any = await runTurn(MODEL, { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] }, { sessionId: "pr8-crash-session", ...harness() });
@@ -2062,13 +2201,13 @@ describe("crash cleanup removes incarnation tree", () => {
     const sessionNew = readFakeLog(fake.log).find((e: any) => e.dir === "session/new");
     expect(sessionNew).toBeDefined();
     const workspace = sessionNew.cwd as string;
-    const incarnationRoot = dirname(dirname(workspace));
-    expect(existsSync(workspace)).toBe(false);
-    expect(existsSync(incarnationRoot)).toBe(false);
+    const incarnationRoot = dirname(workspace);
+    expect(existsSync(workspace)).toBe(true);
+    expect(existsSync(incarnationRoot)).toBe(true);
     expect(activeCliProcessCount()).toBe(0);
     expect(getCliProcess("pr8-crash-session")).toBeUndefined();
   }, 30_000);
-  it("ephemeral stderr-crash removes incarnationRoot and reports zero live", async () => {
+  it("ephemeral stderr-crash retains incarnationRoot and reports zero live", async () => {
     writeHostLogin();
     const fake = installFakeAcp("stderr-crash");
     const out: any = await runTurn(MODEL, { systemPrompt: "sys", messages: [{ role: "user", content: "hi", timestamp: Date.now() }], tools: [] }, { sessionId: undefined, ...harness() });
@@ -2076,11 +2215,11 @@ describe("crash cleanup removes incarnation tree", () => {
     const sessionNew = readFakeLog(fake.log).find((e: any) => e.dir === "session/new");
     expect(sessionNew).toBeDefined();
     const workspace = sessionNew.cwd as string;
-    const incarnationRoot = dirname(dirname(workspace));
+    const incarnationRoot = dirname(workspace);
     for (let i = 0; i < 50 && activeCliProcessCount() !== 0; i++) await new Promise((r) => setTimeout(r, 100));
     expect(activeCliProcessCount()).toBe(0);
-    expect(existsSync(workspace)).toBe(false);
-    expect(existsSync(incarnationRoot)).toBe(false);
+    expect(existsSync(workspace)).toBe(true);
+    expect(existsSync(incarnationRoot)).toBe(true);
   }, 30_000);
 });
 

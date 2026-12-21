@@ -45,6 +45,10 @@ describe("normalized transport usage at the extension boundary", () => {
     const sessionManager = {
       getSessionId: () => "pi-session-usage",
       getLeafId: () => "leaf-before-turn",
+      // pi-tether-core 0.1.5 appends only while the pinned turn is still on
+      // the owning session's current branch, as Pi's session manager reports.
+      getSessionFile: () => undefined,
+      getBranch: () => [{ type: "message", id: "leaf-before-turn" }],
       getEntries: () => [],
     };
     const ctx: any = {
@@ -259,8 +263,14 @@ describe("normalized transport usage at the extension boundary", () => {
       cacheWrite: null,
       total: null,
     });
-    // No complete price basis: an unknown counter does not silently become zero.
-    expect(usage.cost.total).toBeNull();
+    // Unreported counters stay null and are never priced as zero; the total
+    // is the known lower bound, flagged partial with the missing terms named.
+    // Cache write is zero-rated by declaration, so it is priced, not missing.
+    expect(usage.cost).toMatchObject({ input: null, cacheRead: null, cacheWrite: 0, partial: true });
+    expect(usage.transport.reason).not.toMatch(/rates for [^;]*cacheWrite/);
+    expect(usage.cost.total).toBe(usage.cost.output);
+    expect(usage.cost.total).toBeGreaterThan(0);
+    expect(usage.transport.reason).toContain("lower bound");
   });
 
   it("preserves a backward cumulative snapshot as evidence instead of zero or whole-session spend", () => {

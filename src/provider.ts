@@ -72,6 +72,7 @@ import type { ToolDefinition } from "./mcp-config.js";
 import { startHandoffBroker, type HandoffResult } from "./handoff-broker.js";
 import {
   VibeCompactionStoppedError,
+  VibeDataDirUnsafeError,
   VibeProcessExitError,
   classifyVibeError,
   formatVibeError,
@@ -118,6 +119,8 @@ export type StreamOptions = SimpleStreamOptions & {
   requestedThinkingLevel?: string;
   notify?: (message: string) => void;
   recordDisclosure?: (entry: DisclosureRecord) => void;
+  /** Shared provider-fact sink (retry notices); never raw payload. */
+  recordFact?: (event: string, data: unknown) => unknown;
   /** Broker socket for the MCP handoff; started lazily when omitted. */
   handoffSocket?: string;
   /** Real Pi session id for anonymous-call dedupe (extension-owned). */
@@ -268,7 +271,10 @@ export function streamViaAcp(
   }
 
   // Sessions without a Pi id (compaction / completeSimple) run on an
-  // ephemeral key and are retired when the turn ends.
+  // ephemeral key and are retired when the turn ends. The key is the
+  // process pool key only; the proven journal owner for retention joins
+  // is `options.sessionId` when present, else the retention surface's own
+  // session (see CliProcess.open), never this synthetic key.
   const ephemeral = !options?.sessionId;
   const processKey = options?.sessionId ?? `ephemeral-${randomUUID()}`;
   let openedCli: CliProcess | undefined;
@@ -459,6 +465,7 @@ export function streamViaAcp(
       }
       const delivered = cli!.deliverToolResults(
         results.map(({ id, result }) => ({ id, result })),
+        options?.recordFact,
       );
       if (!delivered) {
         throw new Error("Vibe could not match a Pi tool result to its blocked call");
@@ -638,6 +645,10 @@ export function streamViaAcp(
                   identityVerified = true;
                   verifiedAttestedScope = scope;
                 },
+                retentionPi: (options as any)?.retentionPi,
+                retentionSessionId: options?.sessionId,
+                endpoint: expectedScope.endpoint,
+                recordFact: options?.recordFact,
               });
             } catch (err) {
               if (err instanceof VibeScopeVerificationError) {
@@ -648,6 +659,9 @@ export function streamViaAcp(
                   await retireParkedCliProcessesOutsideScope(undefined, "scope_unverified");
                   await refuseScope(unverifiedScopeMsg(err.detail), options.onScopeMismatch, options.signal);
                 }
+              } else if (err instanceof VibeDataDirUnsafeError) {
+                // A local folder refusal says nothing about the account:
+                // report it as is and start no account check.
               } else if (!identityVerified && !options?.signal?.aborted) {
                 let hasAppServer = false;
                 try {
@@ -747,6 +761,10 @@ export function streamViaAcp(
           nativeSearch,
           onNativeSearch,
           attestedScope: verifiedAttestedScope,
+          retentionPi: (options as any)?.retentionPi,
+          retentionSessionId: options?.sessionId,
+          endpoint: options?.expectedScope?.endpoint ?? DEFAULT_MISTRAL_API_BASE,
+          recordFact: options?.recordFact,
         });
       }
     }
@@ -997,7 +1015,10 @@ export function streamViaAcp(
         assertNoVibeInvocations(promptBlocks, live.vibeCommandNames);
         if (quoted.quoted.total > 0) emit(vibeInvocationQuotedDisclosure(quoted.quoted));
         options?.nativeSearch?.announce();
-        live.sendPrompt(promptBlocks);
+        // The recorder pinned at this stream's initiation owns this
+        // prompt's retry facts, even when the process was parked by an
+        // earlier turn with its own pin.
+        live.sendPrompt(promptBlocks, options?.recordFact);
       } catch (error) {
         await endWithError(error, "error", ["prompt_not_sent"]);
         return;

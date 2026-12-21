@@ -342,9 +342,10 @@ describe("vibe login delegated browser flow", () => {
     expect(result.account.planName).toBe("Pro");
     expect(result.account.planKind).toBe("chat");
     expect(result.account.status).toBe("ready");
-    expect(result.account.workspace).toBe("Test Workspace");
-    expect(result.account.organization).toBe("Test Org");
-    expect(result.account.accountName).toBe("Test User");
+    // Identity fields are stripped at ingress and never leave the probe.
+    expect(JSON.stringify(result.account)).not.toContain("Test Workspace");
+    expect(JSON.stringify(result.account)).not.toContain("Test Org");
+    expect(JSON.stringify(result.account)).not.toContain("Test User");
     const entries = readFakeLog(fake.log);
     const init = entries.find((e: any) => e.dir === "initialize");
     expect(init).toBeDefined();
@@ -717,7 +718,7 @@ describe("vibe login delegated browser flow", () => {
     expect((await stream.result()).stopReason).toBe("stop");
     expect(activeCliProcessCount()).toBe(1);
     const fake = installFakeLogin("tenant-persist-failed");
-    recordStatus({ account: { planName: "PreviousPlan", email: ["previous", "example", "com"].join("@") } });
+    recordStatus({ account: { planName: "PreviousPlan" } });
     expect(cliStatus().account).toBeDefined();
     const result: any = await runVibeLogin();
     expect(cliStatus().account).toBeUndefined();
@@ -840,10 +841,11 @@ describe("account identity parsing for the official nested shapes", () => {
     expect(info.planOfferKind).toBe("upgrade_to_pro");
     expect(info.keyScope).toBe("scope-value");
     expect(info.accessScope).toBe("access-value");
-    expect(info.workspace).toBe("Test Workspace");
-    expect(info.organization).toBe("Test Org");
-    expect(info.accountName).toBe("Test User");
-    expect(info.email).toBe(email);
+    // Identity fields never enter the legacy readout.
+    expect(JSON.stringify(info)).not.toContain("Test Workspace");
+    expect(JSON.stringify(info)).not.toContain("Test Org");
+    expect(JSON.stringify(info)).not.toContain("Test User");
+    expect(JSON.stringify(info)).not.toContain(email);
     expect(info.usagePercentage).toBe(25);
     expect(JSON.stringify(info)).not.toContain(PREVIEW_HYPHEN);
   });
@@ -856,8 +858,6 @@ describe("account identity parsing for the official nested shapes", () => {
     expect(info.planName).toBe("Vibe EDU");
     expect(info.planTitle).toBe("Vibe Education");
     expect(info.usagePercentage).toBe(42);
-    expect(info.workspace).toBe("workspace-1");
-    expect(info.organization).toBe("org-1");
     expect(info.keyScope).toBe("vibe:read");
     expect(info.accessScope).toBe("full");
   });
@@ -871,35 +871,29 @@ describe("account identity parsing for the official nested shapes", () => {
       configured: { model: "mistral-large-4-0" },
       loginLinked: true,
       account: {
-        accountName: "Test User",
-        email: ["alice", "example", "com"].join("@"),
         planName: "Pro",
         planTitle: "Vibe Pro",
         usagePercentage: 42,
       },
     });
     expect(line).toContain("binary: /bin/vibe");
-    expect(line).toContain("account: Test User");
     expect(line).toContain("plan: Pro (Vibe Pro)");
     expect(line).not.toContain(PREVIEW_HYPHEN);
   });
 
   it("summarizes account metadata without any key material", () => {
     const summary = formatLoginAccountSummary({
-      accountName: "Test User",
       planName: "Pro",
       planTitle: "Vibe Pro",
       planKind: "chat",
       status: "ready",
-      workspace: "Test Workspace",
-      organization: "Test Org",
       usagePercentage: 12,
       resetAt: "2026-12-01T00:00:00Z",
     });
-    expect(summary).toContain("Test User");
     expect(summary).toContain("Pro");
-    expect(summary).toContain("Test Workspace");
-    expect(summary).toContain("Test Org");
+    expect(summary).not.toContain("Test User");
+    expect(summary).not.toContain("Test Workspace");
+    expect(summary).not.toContain("Test Org");
     expect(summary).toContain("12");
     expect(summary.toLowerCase()).not.toContain("preview");
   });

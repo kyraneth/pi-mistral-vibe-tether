@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Run from the source checkout. Optionally pass an existing .tgz to qualify those exact bytes.
 set -euo pipefail
+# Scratch folders must be private: core refuses a tether data folder that
+# other users can write. A shell umask of 002 would otherwise make them 0775.
+umask 077
 
 # npm run prepends checkout-local bins, including the pinned dev copy of Pi.
 IFS=: read -ra dirs <<< "$PATH"
@@ -340,11 +343,11 @@ EOF
 chmod +x "$work/fake-bin/fake-vibe-acp"
 
 run_smoke_arm() {
-  local arm="$1" native="$2" strict="$3"
+  local arm="$1" native="$2" strict="$3" data_home="${4:-$work/data}"
   mkdir -p "$work/sessions-$arm" "$work/evidence-$arm"
   local -a arm_env=(env -i "PATH=$work/bin:$PATH" "HOME=$work/home" "TMPDIR=$work/tmp"
     "XDG_CONFIG_HOME=$work/config" "XDG_CONFIG_DIRS=$work/config"
-    "XDG_DATA_HOME=$work/data" "XDG_DATA_DIRS=$work/data"
+    "XDG_DATA_HOME=$data_home" "XDG_DATA_DIRS=$data_home"
     "XDG_CACHE_HOME=$work/cache" "XDG_STATE_HOME=$work/state" "XDG_RUNTIME_DIR=$work/runtime"
     "PI_CODING_AGENT_DIR=$work/agent" "PI_CODING_AGENT_SESSION_DIR=$work/sessions-$arm"
     "OPENAI_API_KEY=offline-listing-fixture-not-a-key"
@@ -404,6 +407,20 @@ if [[ "$off_status" != "0" ]] ||
   exit 1
 fi
 printf 'Native-search off arm PASS\n'
+
+# A data folder other users can write is refused before Vibe starts, with a
+# message that names the folder and the fix (never a bare "unsafe").
+mkdir -p "$work/data-gw"; chmod 775 "$work/data-gw"
+run_smoke_arm gwdata 0 0 "$work/data-gw"
+if [[ -s "$work/fake-gwdata.log.jsonl" ]] ||
+  ! grep -q 'private data folder is not safe to use' "$work/arm-gwdata.json" ||
+  ! grep -q 'writable by other users' "$work/arm-gwdata.json" ||
+  ! grep -q 'PI_MISTRAL_VIBE_TETHER_DATA_DIR' "$work/arm-gwdata.json" ||
+  grep -q '"errorMessage":"unsafe"' "$work/arm-gwdata.json"; then
+  printf 'Installed group-writable data folder arm did not give the named refusal\n' >&2
+  exit 1
+fi
+printf 'Unsafe data folder arm PASS\n'
 
 # Arm search: connectors on and narrowed, one-time approvals for the two web
 # tools, cancellation for finance_search, one notice plus search and fetch

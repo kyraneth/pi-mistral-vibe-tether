@@ -4,8 +4,10 @@
  * per-session `VIBE_HOME` trees, and links the existing login into them
  * (src/login.ts).
  *
- * Ephemeral state lives in the process's private runtime directory, which is
- * created on first use and removed on exit. The discovered model catalog
+ * Ephemeral socket scratch lives in the process's private runtime
+ * directory, which is created on first use and removed on exit. Durable
+ * per-incarnation homes live in provisioned stores under the private data
+ * root and survive exit (src/retention.mjs). The discovered model catalog
  * lives only in Pi's own persisted model store; the tether keeps no
  * private catalog cache of its own.
  */
@@ -13,6 +15,7 @@
 import { lstatSync, readlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, sep } from "node:path";
+import { resolveDataRoot } from "./retention.mjs";
 import { existingRuntimeDir, runtimeDir } from "./runtime-dir.js";
 
 /** Private cache home override. */
@@ -78,11 +81,15 @@ export function normalizeVibeHomePath(raw: string): string {
   return joinRealpath(cwd, expanded, seen);
 }
 
-/** Root of everything this package owns. Tests and proofs override it. */
+/**
+ * Root of everything this package owns durably: the private data root that
+ * holds per-incarnation stores (src/retention.mjs is the single
+ * implementation of the override/XDG rules). Read-only resolution;
+ * provisioning creates the layout owner-only. Tests override
+ * `DATA_DIR_ENV`.
+ */
 export function tetherDataDir(): string {
-  const override = process.env[DATA_DIR_ENV];
-  if (override) return override;
-  return join(homedir(), ".pi", "agent", "mistral-vibe-tether");
+  return resolveDataRoot({ env: process.env });
 }
 
 /** The existing official client home the login is linked from. */
@@ -105,7 +112,14 @@ function safeFileSegment(value: string): string {
   return segment === "." || segment === ".." ? "session" : segment;
 }
 
-/** Per-ACP-session staging inside the private runtime directory. */
+/**
+ * Per-ACP-session staging inside the private runtime directory.
+ *
+ * Legacy helper path only (direct `stageSessionVibeHome` staging and
+ * tests). Live incarnations never stage here: they use a provisioned
+ * per-incarnation store under `tetherDataDir()` (src/retention.mjs),
+ * whose payload root is the session's `VIBE_HOME`.
+ */
 export function sessionDir(sessionId: string): string {
   return join(runtimeDir(), "sessions", safeFileSegment(sessionId));
 }
