@@ -101,9 +101,14 @@ export function hostVibeHomePath(): string {
   return resolve(join(homedir(), ".vibe"));
 }
 
-/** The existing official login, exactly as the official client installed it. Never read or copied. */
+/** The existing official `.env` login; linked, never parsed. */
 export function hostLoginPath(): string {
   return join(hostVibeHomePath(), ".env");
+}
+
+/** The existing official OIDC token file; staged as a private copy by the login handoff. */
+export function hostOidcTokensPath(): string {
+  return join(hostVibeHomePath(), "oidc_tokens.json");
 }
 
 /** Reduce an id to characters that cannot escape or confuse a path. */

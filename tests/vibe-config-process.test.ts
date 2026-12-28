@@ -372,6 +372,7 @@ describe("child environment", () => {
         "VIBE_ENABLE_AUTO_UPDATE",
         "VIBE_ENABLE_TELEMETRY",
         "VIBE_TEST_DISABLE_KEYRING",
+        "VIBE_TOKEN_STORE",
       ].sort(),
     );
     expect(env.KEEP_ME).toBe("kept");
@@ -521,6 +522,7 @@ describe("process lifecycle", () => {
           "VIBE_ENABLE_AUTO_UPDATE",
           "VIBE_ENABLE_TELEMETRY",
           "VIBE_TEST_DISABLE_KEYRING",
+        "VIBE_TOKEN_STORE",
         ].sort(),
       );
     } finally {

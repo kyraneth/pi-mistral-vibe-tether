@@ -287,7 +287,7 @@ export async function queryVibeCatalog(options?: {
     const initialized = await client.request(
       "initialize",
       {
-        clientInfo: { name: CLIENT_INFO.name, version: CLIENT_INFO.version },
+        clientInfo: { name: CLIENT_INFO.name, version: CLIENT_INFO.version, entrypoint: "cli" },
         capabilities: {},
       },
       { signal },
@@ -407,7 +407,7 @@ export async function attestVibeScope(options?: {
     const initialized = await client.request(
       "initialize",
       {
-        clientInfo: { name: CLIENT_INFO.name, version: CLIENT_INFO.version },
+        clientInfo: { name: CLIENT_INFO.name, version: CLIENT_INFO.version, entrypoint: "cli" },
         capabilities: {},
       },
       { signal },
