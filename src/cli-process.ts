@@ -213,9 +213,9 @@ export function getActiveRetentionPi(): RetentionPi | undefined {
 }
 
 /**
- * Remove only the adapter-created login symlink itself (never its target)
- * after the child has exited and the link verified intact. Anything that
- * is not a symlink is left exactly as found.
+ * Remove the adapter-staged login (the `.env` symlink and the copied OIDC
+ * token files) from the private home after the child has exited and the login
+ * verified intact. Never follows a link or touches the host login.
  */
 function unlinkLoginLink(vibeHome: string): void {
   const link = join(vibeHome, ".env");
@@ -223,6 +223,15 @@ function unlinkLoginLink(vibeHome: string): void {
     if (lstatSync(link).isSymbolicLink()) unlinkSync(link);
   } catch {
     /* already gone, or not ours to remove */
+  }
+  for (const name of ["oidc_tokens.json", "auth_mechanism.json"]) {
+    const staged = join(vibeHome, name);
+    try {
+      const state = lstatSync(staged);
+      if (state.isFile() || state.isSymbolicLink()) unlinkSync(staged);
+    } catch {
+      /* already gone, or not ours to remove */
+    }
   }
 }
 

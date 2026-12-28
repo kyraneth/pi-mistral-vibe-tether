@@ -1,7 +1,7 @@
 import { quoteVibeInvocations } from "./vibe-invocations.js";
 import { randomUUID } from "node:crypto";
 import { stat } from "node:fs/promises";
-import { hostLoginPath } from "./data-dir.js";
+import { hostLoginPath, hostOidcTokensPath } from "./data-dir.js";
 import { resolveAppServer } from "./process-manager.js";
 import {
   DEFAULT_MISTRAL_API_BASE,
@@ -591,14 +591,19 @@ export function streamViaAcp(
             }
           }
         } else if (mode === "spawn") {
-          try {
-            await stat(hostLoginPath());
-          } catch (err) {
-            if ((err as NodeJS.ErrnoException)?.code === "ENOENT") {
-              await retireParkedCliProcessesOutsideScope(undefined, "scope_signed_out");
-              await refuseScope(signedOutMsg, options.onScopeMismatch, options.signal);
+          let hasLogin = false;
+          for (const loginPath of [hostLoginPath(), hostOidcTokensPath()]) {
+            try {
+              await stat(loginPath);
+              hasLogin = true;
+              break;
+            } catch (err) {
+              if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") throw err;
             }
-            throw err;
+          }
+          if (!hasLogin) {
+            await retireParkedCliProcessesOutsideScope(undefined, "scope_signed_out");
+            await refuseScope(signedOutMsg, options.onScopeMismatch, options.signal);
           }
           {
             const promptImageCount = countBlockImages(promptBlocks);

@@ -97,7 +97,7 @@ Vibe decides when to compact from its own size estimate, which can run above the
 
 ## Privacy and terms
 
-Each model session gets its own private Vibe home under `~/.local/share/mistral-vibe-tether` (or `$XDG_DATA_HOME/mistral-vibe-tether`), readable only by you. The tether links your Vibe login file (normally `~/.vibe/.env`) into it, checks the file without reading or copying credentials, and removes the link when the session ends. Vibe's own conversation files stay there afterwards; the tether never deletes them. Allowance checks outside a session share one such home, which keeps its link. Sign-in and model checks use your real Vibe home, where Vibe can write files. The private home doesn’t restrict filesystem access.
+Each model session gets its own private Vibe home under `~/.local/share/mistral-vibe-tether` (or `$XDG_DATA_HOME/mistral-vibe-tether`), readable only by you. The tether links your Vibe `.env` login (normally `~/.vibe/.env`) into it and stages a private `0600` copy of `~/.vibe/oidc_tokens.json` when present; it never parses, prints, or logs credential bytes, and removes the staged login when the session ends. If Vibe rotates its token file during a session, the refreshed copy is written back to the host only when the host file has not changed since staging. Vibe's own conversation files stay there afterwards; the tether never deletes them. Allowance checks outside a session share one such home, which keeps its staged login. Sign-in and model checks use your real Vibe home, where Vibe can write files. The private home doesn’t restrict filesystem access.
 
 Pi saves the model list with account, workspace, organization and server information in `models-store.json` in its agent directory.
 

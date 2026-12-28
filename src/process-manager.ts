@@ -169,6 +169,9 @@ export function cliEnvironment(
   next.VIBE_ENABLE_AUTO_UPDATE = "false";
   next.VIBE_ENABLE_TELEMETRY = "false";
   next.VIBE_TEST_DISABLE_KEYRING = "1";
+  // With the keyring disabled, Vibe only reads OIDC tokens when the file
+  // store is explicit; auto mode treats OIDC storage as disabled.
+  next.VIBE_TOKEN_STORE = "file";
   return next;
 }
 

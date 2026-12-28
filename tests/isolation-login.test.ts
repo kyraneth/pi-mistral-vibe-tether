@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import {
@@ -580,5 +580,127 @@ describe("stat-only login handoff", () => {
     const { hostHome, vibeHome } = arrangeHostLogin();
     symlinkSync(join(hostHome, ".env"), join(vibeHome, ".env"));
     expect(lstatSync(join(vibeHome, ".env")).isSymbolicLink()).toBe(true);
+  });
+});
+
+describe("OIDC file login handoff", () => {
+  const tokenA = '{"version":1,"entries":{"cli-oidc:v1:tokens":"A"}}\n';
+  const tokenB = '{"version":1,"entries":{"cli-oidc:v1:tokens":"B"}}\n';
+
+  // Vibe's token store replaces the file atomically (temp + rename).
+  function replaceAtomic(path: string, contents: string): void {
+    const temp = `${path}.tmp-${Math.random().toString(16).slice(2)}`;
+    writeFileSync(temp, contents, { mode: 0o600 });
+    renameSync(temp, path);
+  }
+
+  function arrangeOidcLogin(contents = tokenA): { hostHome: string; vibeHome: string } {
+    const hostHome = freshDir("t-host-oidc-");
+    process.env[SOURCE_VIBE_HOME_ENV] = hostHome;
+    writeFileSync(join(hostHome, "oidc_tokens.json"), contents, { mode: 0o600 });
+    const vibeHome = freshDir("t-vibe-oidc-");
+    return { hostHome, vibeHome };
+  }
+
+  it("stages a private copy without a .env symlink and verifies it", async () => {
+    const { hostHome, vibeHome } = arrangeOidcLogin();
+    const verify = await linkHostLogin(vibeHome);
+    const staged = join(vibeHome, "oidc_tokens.json");
+    expect(lstatSync(staged).isSymbolicLink()).toBe(false);
+    expect(lstatSync(staged).isFile()).toBe(true);
+    expect(statSync(staged).mode & 0o777).toBe(0o600);
+    expect(existsSync(join(vibeHome, ".env"))).toBe(false);
+    expect(readFileSync(staged, "utf8")).toBe(tokenA);
+    expect(statSync(staged).ino).not.toBe(statSync(join(hostHome, "oidc_tokens.json")).ino);
+
+    const result = await verify();
+    expect(result.oidcTokens).toEqual({
+      staged: true,
+      intact: true,
+      refreshed: false,
+      syncedBack: false,
+    });
+    expect(result.realMetadataChanged).toBe(false);
+  });
+
+  it("copies auth_mechanism.json when present", async () => {
+    const { hostHome, vibeHome } = arrangeOidcLogin();
+    writeFileSync(join(hostHome, "auth_mechanism.json"), '{"mechanism":"oidc"}\n');
+    await linkHostLogin(vibeHome);
+    expect(readFileSync(join(vibeHome, "auth_mechanism.json"), "utf8")).toContain("oidc");
+  });
+
+  it("syncs a refreshed private token file back to an unchanged host file", async () => {
+    const { hostHome, vibeHome } = arrangeOidcLogin();
+    const verify = await linkHostLogin(vibeHome);
+    replaceAtomic(join(vibeHome, "oidc_tokens.json"), tokenB);
+    const result = await verify();
+    expect(result.oidcTokens).toEqual({
+      staged: true,
+      intact: true,
+      refreshed: true,
+      syncedBack: true,
+    });
+    expect(readFileSync(join(hostHome, "oidc_tokens.json"), "utf8")).toBe(tokenB);
+    expect(statSync(join(hostHome, "oidc_tokens.json")).mode & 0o777).toBe(0o600);
+    const again = await verify();
+    expect(again.oidcTokens?.refreshed).toBe(false);
+  });
+
+  it("never overwrites a host token file changed during the session", async () => {
+    const { hostHome, vibeHome } = arrangeOidcLogin();
+    const verify = await linkHostLogin(vibeHome);
+    const other = '{"version":1,"entries":{"cli-oidc:v1:tokens":"HOST"}}\n';
+    replaceAtomic(join(hostHome, "oidc_tokens.json"), other);
+    replaceAtomic(join(vibeHome, "oidc_tokens.json"), tokenB);
+    const result = await verify();
+    expect(result.oidcTokens).toEqual({
+      staged: true,
+      intact: true,
+      refreshed: true,
+      syncedBack: false,
+    });
+    expect(readFileSync(join(hostHome, "oidc_tokens.json"), "utf8")).toBe(other);
+  });
+
+  it("treats a replaced or missing private token file as a hard fault", async () => {
+    const { vibeHome } = arrangeOidcLogin();
+    const verify = await linkHostLogin(vibeHome);
+    rmSync(join(vibeHome, "oidc_tokens.json"));
+    symlinkSync(join(vibeHome, ".env"), join(vibeHome, "oidc_tokens.json"));
+    const replaced: unknown = await verify().then(
+      () => new Error("expected a rejection"),
+      (caught: unknown) => caught,
+    );
+    expect((replaced as Error).message).toContain("replaced");
+    resetLoginFaultForTests();
+    const { vibeHome: secondHome } = arrangeOidcLogin();
+    const verifySecond = await linkHostLogin(secondHome);
+    rmSync(join(secondHome, "oidc_tokens.json"));
+    const missing: unknown = await verifySecond().then(
+      () => new Error("expected a rejection"),
+      (caught: unknown) => caught,
+    );
+    expect((missing as Error).message).toContain("missing");
+  });
+
+  it("rejects a symlinked host token file", async () => {
+    const { hostHome, vibeHome } = arrangeOidcLogin();
+    writeFileSync(join(hostHome, "real-tokens.json"), tokenA, { mode: 0o600 });
+    rmSync(join(hostHome, "oidc_tokens.json"));
+    symlinkSync(join(hostHome, "real-tokens.json"), join(hostHome, "oidc_tokens.json"));
+    const error: unknown = await linkHostLogin(vibeHome).then(
+      () => new Error("expected a rejection"),
+      (caught: unknown) => caught,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toContain("not a regular file");
+  });
+
+  it("never surfaces OIDC credential bytes in verification results", async () => {
+    const { vibeHome } = arrangeOidcLogin('{"version":1,"entries":{"cli-oidc:v1:tokens":"TOPSECRET-oidc-value"}}\n');
+    const verify = await linkHostLogin(vibeHome);
+    const result = await verify();
+    expect(JSON.stringify(result)).not.toContain("TOPSECRET");
   });
 });

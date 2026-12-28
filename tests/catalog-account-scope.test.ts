@@ -465,6 +465,7 @@ describe("queryVibeCatalog scope attestation", () => {
     const methods = inboundMethods(logPath);
     expect(methods).toEqual(expect.arrayContaining(["initialize", "initialized", "setup/status", "session/start", "identity/read", "config/read"]));
     expect(inboundEntry(logPath, "session/start")?.msg?.params?.kind).toBe("ephemeral");
+    expect(inboundEntry(logPath, "initialize")?.msg?.params?.clientInfo?.entrypoint).toBe("cli");
   });
 
   it("returns catalog_failed with the scope preserved when only fallback rows load", async () => {
